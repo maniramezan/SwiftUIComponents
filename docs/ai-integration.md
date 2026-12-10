@@ -301,6 +301,9 @@ bytes are evicted through `removeValue(for:)`.
 
 Search:
     SearchBar(text: $query, placeholder: "Search", isFocused: $isFocused, onSubmit: { })
+        .fieldAccessibilityIdentifier("search.field")
+    // Use fieldAccessibilityIdentifier, not .accessibilityIdentifier on the bar: SwiftUI copies a
+    // container's identifier onto the search icon too, so a lookup would match two elements.
 
 Labeled text field (title above, helper or error text below; error wins and is read to VoiceOver):
     TextInputField("Email", text: $email, prompt: "name@example.com",

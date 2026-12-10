@@ -11,12 +11,17 @@ import SwiftUI
 /// }
 /// ```
 ///
+/// Give the text field a UI automation identifier with ``fieldAccessibilityIdentifier(_:)``
+/// rather than `.accessibilityIdentifier(_:)` on the bar: SwiftUI passes an identifier set on a
+/// container down to its children, so the search icon would carry it too and a lookup by
+/// identifier would match two elements.
 public struct SearchBar: View {
     @Binding private var text: String
     @Binding private var externalFocus: Bool
     private let usesExternalFocus: Bool
     private let placeholder: String
     private let onSubmit: (() -> Void)?
+    private(set) var fieldIdentifier: String?
     @FocusState private var internalFocus: Bool
     @Environment(\.designTheme) private var theme
 
@@ -53,6 +58,9 @@ public struct SearchBar: View {
                 .submitLabel(.search)
                 .focused($internalFocus)
                 .onSubmit { onSubmit?() }
+                .modifier(
+                    ControlAccessibilityModifier(accessibility: ControlAccessibility(identifier: fieldIdentifier))
+                )
             if !text.isEmpty {
                 Button {
                     text = ""
@@ -74,6 +82,19 @@ public struct SearchBar: View {
             guard usesExternalFocus, externalFocus != isFocused else { return }
             externalFocus = isFocused
         }
+    }
+
+    /// Returns a copy whose text field carries the given UI automation identifier.
+    ///
+    /// The identifier is set on the text field alone, so it names the one element a UI test types
+    /// into.
+    ///
+    /// - Parameter identifier: A stable identifier independent of localized text. `nil`
+    ///   (the default) keeps the system identifier.
+    public func fieldAccessibilityIdentifier(_ identifier: String?) -> Self {
+        var copy = self
+        copy.fieldIdentifier = identifier
+        return copy
     }
 
     private func syncFocus() {
