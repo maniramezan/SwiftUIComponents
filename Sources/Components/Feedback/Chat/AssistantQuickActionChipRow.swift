@@ -27,6 +27,7 @@ public struct AssistantQuickActionChipRow<Action: Identifiable>: View {
     private let label: (Action) -> String
     private let systemImage: (Action) -> String?
     private let onSelect: (Action) -> Void
+    private(set) var chipIdentifier: (Action) -> String? = { _ in nil }
 
     /// Creates a quick-action chip row.
     ///
@@ -73,12 +74,22 @@ public struct AssistantQuickActionChipRow<Action: Identifiable>: View {
                             systemImage: systemImage(action),
                             state: actionState,
                             isInteractionEnabled: isInteractionEnabled,
+                            accessibility: ControlAccessibility(identifier: chipIdentifier(action)),
                             onTap: { onSelect(action) }
                         )
                     }
                 }
             }
         }
+    }
+
+    /// Returns a copy that gives each chip the accessibility identifier `identifier` resolves
+    /// for its action, so UI tests can find a chip without matching its localized label. A
+    /// `nil` result leaves that chip without an identifier, which is also the default.
+    public func chipAccessibilityIdentifier(_ identifier: @escaping (Action) -> String?) -> Self {
+        var copy = self
+        copy.chipIdentifier = identifier
+        return copy
     }
 }
 
@@ -88,6 +99,7 @@ private struct AssistantQuickActionChip: View {
     let systemImage: String?
     let state: AssistantQuickActionState
     let isInteractionEnabled: Bool
+    let accessibility: ControlAccessibility
     let onTap: () -> Void
 
     @Environment(\.designTheme) private var theme
@@ -107,6 +119,7 @@ private struct AssistantQuickActionChip: View {
         .disabled(!isEnabled)
         // A used chip is conveyed visually by its filled capsule; say so to VoiceOver too.
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .modifier(ControlAccessibilityModifier(accessibility: accessibility))
     }
 }
 

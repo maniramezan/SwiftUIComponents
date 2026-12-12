@@ -1,6 +1,7 @@
-import Components
 import SwiftUI
 import Testing
+
+@testable import Components
 
 private enum PreviewAction: String, CaseIterable, Identifiable {
     case summarize, expand, rephrase, share
@@ -65,6 +66,22 @@ struct AssistantQuickActionChipRowTests {
                 onSelect: { _ in }
             )
         )
+    }
+
+    @Test("chip identifiers default to none and the builder resolves one per action")
+    func chipIdentifiers() {
+        let row = AssistantQuickActionChipRow<PreviewAction>(
+            actions: PreviewAction.allCases,
+            isInteractionEnabled: true,
+            label: { $0.rawValue.capitalized },
+            onSelect: { _ in }
+        )
+        #expect(row.chipIdentifier(.summarize) == nil)
+
+        let identified = row.chipAccessibilityIdentifier { $0 == .share ? nil : "chip.\($0.rawValue)" }
+        #expect(identified.chipIdentifier(.summarize) == "chip.summarize")
+        #expect(identified.chipIdentifier(.share) == nil)
+        renderForCoverage(identified)
     }
 
     @Test("row renders with global interaction disabled")
