@@ -13,7 +13,8 @@ import SwiftUI
 /// nodes expand inline to reveal their children. The view is **controlled** — it reflects
 /// the selection you pass in and reports taps through a callback; it never mutates the
 /// selection. Selected rows show a checkmark, and a collapsed parent lists its selected
-/// children as its subtitle.
+/// children as its subtitle. Give rows UI automation identifiers with
+/// ``rowAccessibilityIdentifier(_:)``.
 ///
 /// ```swift
 /// VStack {
@@ -37,6 +38,7 @@ public struct SelectionListContentView<ID: Hashable>: View {
     private let searchPlaceholder: String?
     private let showsContainerBackground: Bool
     private let onSelect: (ID) -> Void
+    private(set) var rowIdentifier: (ID) -> String? = { _ in nil }
 
     // MARK: - State
 
@@ -115,6 +117,7 @@ public struct SelectionListContentView<ID: Hashable>: View {
                 selectedIDs: selectedIDs,
                 expandedIDs: expandedIDs,
                 isSearching: isSearching,
+                rowIdentifier: rowIdentifier,
                 onSelect: onSelect,
                 onToggleExpansion: toggleExpansion
             )
@@ -166,6 +169,20 @@ public struct SelectionListContentView<ID: Hashable>: View {
             expandedIDs.insert(node.id)
         }
     }
+
+    /// Returns a copy whose rows carry the identifiers that `identifier` returns, so UI tests
+    /// can find a row without matching its localized title.
+    ///
+    /// The closure is called with the identifier of every row: leaves, expandable parents and
+    /// the children inside them.
+    ///
+    /// - Parameter identifier: Returns a stable identifier for the row with that node
+    ///   identifier, or `nil` to leave that row without one, which is also the default.
+    public func rowAccessibilityIdentifier(_ identifier: @escaping (ID) -> String?) -> Self {
+        var copy = self
+        copy.rowIdentifier = identifier
+        return copy
+    }
 }
 
 // MARK: - Rows
@@ -179,6 +196,7 @@ private struct SelectionListRows<ID: Hashable>: View {
     let selectedIDs: Set<ID>
     let expandedIDs: Set<ID>
     let isSearching: Bool
+    let rowIdentifier: (ID) -> String?
     let onSelect: (ID) -> Void
     let onToggleExpansion: (ID) -> Void
 
@@ -195,6 +213,7 @@ private struct SelectionListRows<ID: Hashable>: View {
                         disclosure: nil,
                         action: { onSelect(node.id) }
                     )
+                    .modifier(ControlAccessibilityModifier(accessibility: .init(identifier: rowIdentifier(node.id))))
                 } else {
                     ExpandableNodeRow(progress: expansionProgress(for: node.id)) {
                         SelectionRow(
@@ -206,8 +225,15 @@ private struct SelectionListRows<ID: Hashable>: View {
                             disclosure: isExpanded(node.id),
                             action: { onToggleExpansion(node.id) }
                         )
+                        .modifier(
+                            ControlAccessibilityModifier(accessibility: .init(identifier: rowIdentifier(node.id))))
                     } children: {
-                        SelectionListChildRows(node: node, selectedIDs: selectedIDs, onSelect: onSelect)
+                        SelectionListChildRows(
+                            node: node,
+                            selectedIDs: selectedIDs,
+                            rowIdentifier: rowIdentifier,
+                            onSelect: onSelect
+                        )
                     }
                 }
             }
@@ -239,6 +265,7 @@ private struct SelectionListRows<ID: Hashable>: View {
 private struct SelectionListChildRows<ID: Hashable>: View {
     let node: SelectionNode<ID>
     let selectedIDs: Set<ID>
+    let rowIdentifier: (ID) -> String?
     let onSelect: (ID) -> Void
 
     @Environment(\.designTheme) private var theme
@@ -257,6 +284,7 @@ private struct SelectionListChildRows<ID: Hashable>: View {
                     disclosure: nil,
                     action: { onSelect(child.id) }
                 )
+                .modifier(ControlAccessibilityModifier(accessibility: .init(identifier: rowIdentifier(child.id))))
             }
         }
     }

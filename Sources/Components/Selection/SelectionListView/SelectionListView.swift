@@ -35,7 +35,7 @@ import SwiftUI
 public struct SelectionListView<ID: Hashable>: View {
 
     private let title: String
-    private let content: SelectionListContentView<ID>
+    private(set) var content: SelectionListContentView<ID>
     @Environment(\.dismiss) private var dismiss
 
     /// Creates a single-choice selection list.
@@ -100,5 +100,19 @@ public struct SelectionListView<ID: Hashable>: View {
                 #endif
                 .toolbar { DismissToolbarButton { dismiss() } }
         }
+    }
+
+    /// Returns a copy whose rows carry the identifiers that `identifier` returns, so UI tests
+    /// can find a row without matching its localized title.
+    ///
+    /// The closure is called with the identifier of every row: leaves, expandable parents and
+    /// the children inside them.
+    ///
+    /// - Parameter identifier: Returns a stable identifier for the row with that node
+    ///   identifier, or `nil` to leave that row without one, which is also the default.
+    public func rowAccessibilityIdentifier(_ identifier: @escaping (ID) -> String?) -> Self {
+        var copy = self
+        copy.content = content.rowAccessibilityIdentifier(identifier)
+        return copy
     }
 }

@@ -436,6 +436,9 @@ Selection list (for `.sheet`/drawer or inline; single- or multiple-choice; rows 
     }
     // Inline embed (no NavigationStack/dismiss — own-screen use), same params minus title:
     SelectionListContentView(nodes: nodes, selectedID: choice, isSearchable: true) { choice = $0 }
+        .rowAccessibilityIdentifier { "category.row.\($0)" }
+    // rowAccessibilityIdentifier(_:) (also on SelectionListView) gives every row, parents and
+    // children included, a UI automation identifier from its node id; nil leaves a row without one.
 
 Segmented picker (horizontal, single-selection; scrolls with fading edges when overflowing; auto-scrolls active segment into view):
     SegmentedPicker(items: Filter.allCases, selection: $filter)
@@ -598,6 +601,7 @@ Assistant conversation UI (streaming chat feature: quick-action chips + turn log
         state: { actionState(for: $0) },
         label: { $0.displayName }, systemImage: { $0.systemImage }, onSelect: { run($0) }
     )
+    .chipAccessibilityIdentifier { "assistant.chip.\($0.id)" }
     // Message field + send; add voiceInput for a mic that becomes stop + level ring while listening.
     // Write the live transcript into `draft`; the composer never clears it, so do that in onSend.
     ChatComposer(text: $draft, prompt: "Message", isEnabled: !isBusy) { send(draft); draft = "" }

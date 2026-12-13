@@ -178,6 +178,40 @@ func plainListStyleRenders() {
     )
 }
 
+@Test("row identifiers default to none and the builder resolves one for every row")
+@MainActor
+func rowIdentifiers() {
+    let view = SelectionListContentView(
+        nodes: sampleNodes,
+        selectedID: "banana",
+        onSelect: { _ in }
+    )
+    #expect(view.rowIdentifier("water") == nil)
+
+    let identified = view.rowAccessibilityIdentifier { $0 == "juice" ? nil : "row.\($0)" }
+    #expect(identified.rowIdentifier("water") == "row.water")
+    #expect(identified.rowIdentifier("fruit") == "row.fruit")
+    #expect(identified.rowIdentifier("banana") == "row.banana")
+    #expect(identified.rowIdentifier("juice") == nil)
+    renderForCoverage(identified, size: CGSize(width: 320, height: 500))
+}
+
+@Test("the sheet list passes row identifiers to its content")
+@MainActor
+func sheetRowIdentifiers() {
+    let sheet = SelectionListView(
+        title: "Drinks",
+        nodes: sampleNodes,
+        selectedIDs: ["apple"],
+        onToggle: { _ in }
+    )
+    #expect(sheet.content.rowIdentifier("apple") == nil)
+
+    let identified = sheet.rowAccessibilityIdentifier { "row.\($0)" }
+    #expect(identified.content.rowIdentifier("apple") == "row.apple")
+    renderForCoverage(identified, size: CGSize(width: 320, height: 500))
+}
+
 @Test("toggleExpansion runs without crashing for a parent node")
 @MainActor
 func toggleExpansionRuns() {
