@@ -124,8 +124,24 @@ func pageStrideMatchesSizing() {
 func carouselRowConstruction() {
     _ = CarouselRow(1...5, id: \.self) { Text("\($0)") }
     _ = CarouselRow(CarouselTestItem.samples) { Text($0.title) }
+    _ = CarouselRow(1...5, id: \.self) { value, index in
+        Text("\(index): \(value)")
+    }
+    _ = CarouselRow(CarouselTestItem.samples) { item, index in
+        Text("\(index): \(item.title)")
+    }
     // empty → EmptyView path
     _ = CarouselRow([Int](), id: \.self) { Text("\($0)") }
+}
+
+@MainActor
+@Test("Indexed CarouselRow content receives the collection position")
+func carouselRowIndexedContentReceivesPosition() {
+    let row = CarouselRow([3, 5], id: \.self) { _, index in
+        Text(index.formatted())
+    }
+
+    render(row.content(5, 1))
 }
 
 // MARK: - Rendering (rows / rowHeight)
@@ -172,7 +188,7 @@ func stepScrollAdvancesToTarget() {
     var target: Int?
     let scrollContent = CarouselRowScrollContent(
         items: Array(1...6), idKeyPath: \Int.self, sizing: .fitContent, spacing: 16,
-        snapping: .free, rows: 2, rowHeight: 80, content: { Text($0.formatted()) },
+        snapping: .free, rows: 2, rowHeight: 80, content: { value, _ in Text(value.formatted()) },
         viewportWidth: .constant(300), geometry: .constant(CarouselGeometry()),
         scrollTarget: Binding(get: { target }, set: { target = $0 })
     )

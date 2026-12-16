@@ -6,6 +6,10 @@ Themeable, cross-platform SwiftUI views and modifiers built on top of `DesignSys
 
 `Components` provides production-ready UI building blocks — buttons, inputs, list rows, avatars, progress, cards, layout containers, paging, carousels, feedback states, and chat UI — that automatically adapt to whatever `Theme` is injected through the environment.
 
+### Indexed carousel content
+
+Use the `indexedContent` initializer of ``CarouselRow`` when a view needs both the item and its zero-based offset in the collection. The offset follows the collection order across rows. Keep item identity independent of that offset when items can move.
+
 ### Interactive Showcase
 
 Clone the repository and open the package in Xcode to interact with every component live. `ComponentShowcase` is a library target: preview `ShowcaseRootView` (or any `*DetailView`) in the canvas, or host `ShowcaseRootView()` from a scratch app target.

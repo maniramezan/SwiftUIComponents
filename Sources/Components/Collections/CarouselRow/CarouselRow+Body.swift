@@ -52,7 +52,7 @@ where Data: RandomAccessCollection, ID: Hashable, Content: View {
     let snapping: CarouselSnapping
     let rows: Int
     let rowHeight: CGFloat?
-    let content: (Data.Element) -> Content
+    let content: (Data.Element, Int) -> Content
 
     @Binding var viewportWidth: CGFloat
     @Binding var geometry: CarouselGeometry
@@ -163,7 +163,17 @@ where Data: RandomAccessCollection, ID: Hashable, ItemContent: View {
     let spacing: CGFloat
     let sizing: CarouselItemSizing
     let viewportWidth: CGFloat
-    let content: (Data.Element) -> ItemContent
+    let content: (Data.Element, Int) -> ItemContent
+
+    private var indexedItems: [CarouselRowIndexedItem<Data.Element, ID>] {
+        items.enumerated().map { position, element in
+            CarouselRowIndexedItem(
+                id: element[keyPath: idKeyPath],
+                element: element,
+                position: position
+            )
+        }
+    }
 
     private var itemWidth: CGFloat? {
         CarouselRowMath.itemWidth(
@@ -182,9 +192,10 @@ where Data: RandomAccessCollection, ID: Hashable, ItemContent: View {
                 ),
                 spacing: spacing
             ) {
-                ForEach(items, id: idKeyPath) { element in
+                ForEach(indexedItems) { item in
                     CarouselRowItem(
-                        element: element,
+                        element: item.element,
+                        position: item.position,
                         idKeyPath: idKeyPath,
                         sizing: sizing,
                         itemWidth: itemWidth,
@@ -195,9 +206,10 @@ where Data: RandomAccessCollection, ID: Hashable, ItemContent: View {
             .frame(height: rowHeight * CGFloat(rows) + spacing * CGFloat(rows - 1))
         } else {
             LazyHStack(spacing: spacing) {
-                ForEach(items, id: idKeyPath) { element in
+                ForEach(indexedItems) { item in
                     CarouselRowItem(
-                        element: element,
+                        element: item.element,
+                        position: item.position,
                         idKeyPath: idKeyPath,
                         sizing: sizing,
                         itemWidth: itemWidth,
@@ -209,29 +221,36 @@ where Data: RandomAccessCollection, ID: Hashable, ItemContent: View {
     }
 }
 
+struct CarouselRowIndexedItem<Element, ID: Hashable>: Identifiable {
+    let id: ID
+    let element: Element
+    let position: Int
+}
+
 /// A single item, sized per ``CarouselItemSizing``. While the viewport is
 /// unmeasured, a peeking item falls back to a container-relative frame so it
 /// never collapses to zero width.
 struct CarouselRowItem<Element, ID: Hashable, ItemContent: View>: View {
 
     let element: Element
+    let position: Int
     let idKeyPath: KeyPath<Element, ID>
     let sizing: CarouselItemSizing
     let itemWidth: CGFloat?
-    let content: (Element) -> ItemContent
+    let content: (Element, Int) -> ItemContent
 
     var body: some View {
         Group {
             switch sizing.kind {
             case .fitContent:
-                content(element)
+                content(element, position)
             case .fixedWidth:
-                content(element).frame(width: itemWidth ?? 0)
+                content(element, position).frame(width: itemWidth ?? 0)
             case .peek:
                 if let itemWidth {
-                    content(element).frame(width: itemWidth)
+                    content(element, position).frame(width: itemWidth)
                 } else {
-                    content(element).containerRelativeFrame(.horizontal)
+                    content(element, position).containerRelativeFrame(.horizontal)
                 }
             }
         }
