@@ -484,6 +484,7 @@ Carousel row (horizontal, browse-only; reveals a sliver of the next item; edge-f
     // Identifiable convenience
     CarouselRow(apps) { app in FeaturedCard(app) }
     CarouselRow(values, id: \.self, sizing: .peek(visibleCount: 2)) { v in Card(v) }
+    CarouselRow(apps) { app, index in IndexedCard(app, index: index) }
     CarouselRow(icons, sizing: .fixedWidth(120), snapping: .free) { i in Tile(i) }
     // stacked rows require rowHeight
     CarouselRow(apps, rows: 2, rowHeight: 180) { app in Card(app) }

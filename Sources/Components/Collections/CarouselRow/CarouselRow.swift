@@ -42,7 +42,7 @@ where Data: RandomAccessCollection, ID: Hashable, Content: View {
     let snapping: CarouselSnapping
     let rows: Int
     let rowHeight: CGFloat?
-    let content: (Data.Element) -> Content
+    let content: (Data.Element, Int) -> Content
 
     @State var geometry = CarouselGeometry()
     @State var viewportWidth: CGFloat = 0
@@ -100,7 +100,44 @@ where Data: RandomAccessCollection, ID: Hashable, Content: View {
         self.snapping = snapping
         self.rows = max(1, rows)
         self.rowHeight = rowHeight
-        self.content = content
+        self.content = { element, _ in content(element) }
+    }
+
+    /// Creates a carousel row that reports each item's zero-based collection index.
+    ///
+    /// - Parameters:
+    ///   - items: The items to display. An empty collection renders nothing.
+    ///   - id: A key path to a stable, hashable identifier for each item.
+    ///   - sizing: How each item is sized along the scroll axis.
+    ///   - spacing: The gap between items and the leading/trailing inset.
+    ///   - snapping: How the row settles after a drag.
+    ///   - rows: The number of stacked rows items flow into.
+    ///   - rowHeight: The height of one row when `rows` is greater than `1`.
+    ///   - indexedContent: A view builder invoked with each item and its stable,
+    ///     zero-based position in `items`.
+    public init(
+        _ items: Data,
+        id: KeyPath<Data.Element, ID>,
+        sizing: CarouselItemSizing = .peek(),
+        spacing: CGFloat? = nil,
+        snapping: CarouselSnapping = .viewAligned,
+        rows: Int = 1,
+        rowHeight: CGFloat? = nil,
+        @ViewBuilder indexedContent: @escaping (Data.Element, Int) -> Content
+    ) {
+        if rows > 1, rowHeight == nil {
+            Self.logger.fault(
+                "CarouselRow needs a rowHeight when rows is \(rows, privacy: .public); showing one row."
+            )
+        }
+        self.items = items
+        self.idKeyPath = id
+        self.sizing = sizing
+        self.explicitSpacing = spacing
+        self.snapping = snapping
+        self.rows = max(1, rows)
+        self.rowHeight = rowHeight
+        self.content = indexedContent
     }
 
     // MARK: - Body
@@ -150,6 +187,38 @@ public extension CarouselRow where Data.Element: Identifiable, ID == Data.Elemen
             rows: rows,
             rowHeight: rowHeight,
             content: content
+        )
+    }
+
+    /// Creates an indexed carousel row using each `Identifiable` item's `id`.
+    ///
+    /// - Parameters:
+    ///   - items: The items to display. An empty collection renders nothing.
+    ///   - sizing: How each item is sized along the scroll axis.
+    ///   - spacing: The gap between items and the leading/trailing inset.
+    ///   - snapping: How the row settles after a drag.
+    ///   - rows: The number of stacked rows items flow into.
+    ///   - rowHeight: The height of one row when `rows` is greater than `1`.
+    ///   - indexedContent: A view builder invoked with each item and its stable,
+    ///     zero-based position in `items`.
+    init(
+        _ items: Data,
+        sizing: CarouselItemSizing = .peek(),
+        spacing: CGFloat? = nil,
+        snapping: CarouselSnapping = .viewAligned,
+        rows: Int = 1,
+        rowHeight: CGFloat? = nil,
+        @ViewBuilder indexedContent: @escaping (Data.Element, Int) -> Content
+    ) {
+        self.init(
+            items,
+            id: \.id,
+            sizing: sizing,
+            spacing: spacing,
+            snapping: snapping,
+            rows: rows,
+            rowHeight: rowHeight,
+            indexedContent: indexedContent
         )
     }
 }
