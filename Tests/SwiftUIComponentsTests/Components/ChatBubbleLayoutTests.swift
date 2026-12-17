@@ -14,9 +14,11 @@ struct ChatBubbleLayoutTests {
         "user stays on the right and other roles stay on the left",
         arguments: [LayoutDirection.leftToRight, .rightToLeft])
     func fixedSides(direction: LayoutDirection) {
-        #expect(ChatBubbleLayout.hugsTrailingEdge(for: .user, in: direction) == (direction == .leftToRight))
-        #expect(ChatBubbleLayout.hugsTrailingEdge(for: .assistant, in: direction) == (direction == .rightToLeft))
-        #expect(ChatBubbleLayout.hugsTrailingEdge(for: .system, in: direction) == (direction == .rightToLeft))
+        let right: HorizontalAlignment = direction == .leftToRight ? .trailing : .leading
+        let left: HorizontalAlignment = direction == .leftToRight ? .leading : .trailing
+        #expect(ChatMessageRole.user.horizontalAlignment(in: direction) == right)
+        #expect(ChatMessageRole.assistant.horizontalAlignment(in: direction) == left)
+        #expect(ChatMessageRole.system.horizontalAlignment(in: direction) == left)
     }
 
     // MARK: - Content direction

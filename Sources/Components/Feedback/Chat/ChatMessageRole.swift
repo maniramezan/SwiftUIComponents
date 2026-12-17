@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// The conversational role attached to a chat message.
 ///
@@ -18,4 +18,15 @@ public enum ChatMessageRole: String, Sendable, Hashable, Codable {
     /// A system message such as a tool call result or an automated notice.
     /// Aligns to the left edge with a neutral background.
     case system
+
+    /// Returns the stack alignment for the bubble and its accessories.
+    ///
+    /// - Parameter direction: The interface direction of the enclosing stack.
+    /// - Returns: The alignment that places user messages on the right and other messages on the left.
+    public func horizontalAlignment(in direction: LayoutDirection) -> HorizontalAlignment {
+        switch self {
+        case .user: direction == .leftToRight ? .trailing : .leading
+        case .assistant, .system: direction == .leftToRight ? .leading : .trailing
+        }
+    }
 }

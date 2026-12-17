@@ -204,6 +204,7 @@ keeps view initialization cheap; pending preparation displays the current source
 - ``ChatBubble``
 - ``ChatBubbleView``
 - ``ChatMessageRole``
+- ``ChatMessageRole/horizontalAlignment(in:)``
 - ``ChatComposer``
 - ``ChatComposerVoiceInput``
 - ``ChatComposerVoiceState``

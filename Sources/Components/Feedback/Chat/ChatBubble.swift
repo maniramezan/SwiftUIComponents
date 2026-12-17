@@ -60,7 +60,7 @@ public struct ChatBubble<Content: View>: View {
     }
 
     public var body: some View {
-        let hugsTrailing = ChatBubbleLayout.hugsTrailingEdge(for: role, in: ambientLayoutDirection)
+        let hugsTrailing = role.horizontalAlignment(in: ambientLayoutDirection) == .trailing
         HStack(spacing: 0) {
             if hugsTrailing { Spacer(minLength: theme.spacing.sixUnits) }
 
