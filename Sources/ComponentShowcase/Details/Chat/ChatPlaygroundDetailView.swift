@@ -816,7 +816,7 @@ private struct ResponseSettings: View {
 
 /// The two independent direction controls: the per-bubble
 /// `contentLayoutDirection` (text direction only) and a mirrored interface
-/// (which flips role alignment too). See ``ChatBubble``.
+/// with fixed message sides. See ``ChatBubble``.
 private struct LayoutDirectionSettings: View {
     @Binding var contentDirectionMode: ContentDirectionMode
     @Binding var isInterfaceMirrored: Bool
@@ -837,7 +837,7 @@ private struct LayoutDirectionSettings: View {
                 .toggleStyle(ThemeToggleStyle())
 
             Text(
-                "Content direction lays out the message text only. Mirroring the interface also flips which side of the screen each role sits on."
+                "Content direction lays out the message text only. User messages stay on the right and replies stay on the left in either interface direction."
             )
             .designTextStyle(.caption)
             .foregroundStyle(theme.colors.textSecondary)

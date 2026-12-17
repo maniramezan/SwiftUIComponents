@@ -3,26 +3,22 @@ import Testing
 
 @testable import Components
 
-/// Regression coverage for the chat bubble's two independent direction
-/// decisions: role alignment (leading/trailing, so a right-to-left interface
-/// mirrors the conversation) and content direction (per bubble, so a
-/// right-to-left reply inside a left-to-right app does *not* move the bubble
-/// to the other side of the screen).
+/// Verifies role placement independently of message direction.
 @MainActor
 @Suite("ChatBubbleLayout")
 struct ChatBubbleLayoutTests {
 
     // MARK: - Role alignment
 
-    @Test("user messages hug the trailing edge")
-    func userHugsTrailing() {
-        #expect(ChatBubbleLayout.hugsTrailingEdge(for: .user))
-    }
-
-    @Test("assistant and system messages hug the leading edge")
-    func assistantAndSystemHugLeading() {
-        #expect(!ChatBubbleLayout.hugsTrailingEdge(for: .assistant))
-        #expect(!ChatBubbleLayout.hugsTrailingEdge(for: .system))
+    @Test(
+        "user stays on the right and other roles stay on the left",
+        arguments: [LayoutDirection.leftToRight, .rightToLeft])
+    func fixedSides(direction: LayoutDirection) {
+        let right: HorizontalAlignment = direction == .leftToRight ? .trailing : .leading
+        let left: HorizontalAlignment = direction == .leftToRight ? .leading : .trailing
+        #expect(ChatMessageRole.user.horizontalAlignment(in: direction) == right)
+        #expect(ChatMessageRole.assistant.horizontalAlignment(in: direction) == left)
+        #expect(ChatMessageRole.system.horizontalAlignment(in: direction) == left)
     }
 
     // MARK: - Content direction
@@ -58,7 +54,7 @@ struct ChatBubbleLayoutTests {
         )
     }
 
-    @Test("a mirrored interface renders with inherited content direction")
+    @Test("a right-to-left interface renders with inherited content direction")
     func mirroredInterface() {
         renderForCoverage(
             VStack {

@@ -16,16 +16,12 @@ import SwiftUI
 /// ```
 ///
 /// Role determines the side-of-screen alignment:
-/// - `.user` → trailing, prominent fill (`theme.colors.primary`)
-/// - `.assistant` → leading, soft fill (`theme.colors.container`)
-/// - `.system` → leading, neutral fill (`theme.colors.containerSecondary`)
+/// - `.user` → right, prominent fill (`theme.colors.primary`)
+/// - `.assistant` → left, soft fill (`theme.colors.container`)
+/// - `.system` → left, neutral fill (`theme.colors.containerSecondary`)
 ///
-/// Those edges are leading/trailing, not left/right, so a right-to-left
-/// *interface* mirrors the conversation as a whole. To render right-to-left
-/// *content* inside a left-to-right interface — a reply in the reader's
-/// native language, say — pass `contentLayoutDirection: .rightToLeft` rather
-/// than mirroring the surrounding hierarchy, which would flip which side of
-/// the screen each role lands on:
+/// Each role keeps its side in both interface directions. Content inherits
+/// the interface direction unless you provide a per-message direction:
 ///
 /// ```swift
 /// ChatBubble(role: .assistant, contentLayoutDirection: .rightToLeft) {
@@ -64,16 +60,9 @@ public struct ChatBubble<Content: View>: View {
     }
 
     public var body: some View {
-        // Role alignment is expressed in leading/trailing terms and follows
-        // the ambient layout direction, so a right-to-left *interface*
-        // mirrors the whole conversation the way the system messaging apps
-        // do. Content direction is resolved separately, per bubble: a caller
-        // rendering a right-to-left reply inside a left-to-right app
-        // overrides it here instead of mirroring the row, which would
-        // otherwise flip which side of the screen each role lands on (e.g.
-        // an assistant bubble landing on top of the user's).
+        let hugsTrailing = role.horizontalAlignment(in: ambientLayoutDirection) == .trailing
         HStack(spacing: 0) {
-            if ChatBubbleLayout.hugsTrailingEdge(for: role) { Spacer(minLength: theme.spacing.sixUnits) }
+            if hugsTrailing { Spacer(minLength: theme.spacing.sixUnits) }
 
             content
                 .environment(\.layoutDirection, resolvedContentDirection)
@@ -82,7 +71,7 @@ public struct ChatBubble<Content: View>: View {
                 .overlay(bubbleShape.strokeBorder(borderColor, lineWidth: theme.stroke.hairline))
                 .foregroundStyle(foregroundColor)
 
-            if !ChatBubbleLayout.hugsTrailingEdge(for: role) { Spacer(minLength: theme.spacing.sixUnits) }
+            if !hugsTrailing { Spacer(minLength: theme.spacing.sixUnits) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(Strings.Chat.speaker(role)))
