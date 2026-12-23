@@ -56,36 +56,6 @@ func peekClampsVisibleCount() {
     #expect(clamped == one)
 }
 
-// MARK: - edgeFade
-
-@Test("edgeFade reports no fade when content fits")
-func edgeFadeNoneWhenFits() {
-    let edges = CarouselRowMath.edgeFade(contentOffsetX: 0, contentWidth: 200, viewportWidth: 300)
-    #expect(edges.leading == false)
-    #expect(edges.trailing == false)
-}
-
-@Test("edgeFade fades only the trailing edge at the start")
-func edgeFadeTrailingOnlyAtStart() {
-    let edges = CarouselRowMath.edgeFade(contentOffsetX: 0, contentWidth: 600, viewportWidth: 300)
-    #expect(edges.leading == false)
-    #expect(edges.trailing == true)
-}
-
-@Test("edgeFade fades only the leading edge at the end")
-func edgeFadeLeadingOnlyAtEnd() {
-    let edges = CarouselRowMath.edgeFade(contentOffsetX: 300, contentWidth: 600, viewportWidth: 300)
-    #expect(edges.leading == true)
-    #expect(edges.trailing == false)
-}
-
-@Test("edgeFade fades both edges in the middle")
-func edgeFadeBothInMiddle() {
-    let edges = CarouselRowMath.edgeFade(contentOffsetX: 150, contentWidth: 600, viewportWidth: 300)
-    #expect(edges.leading == true)
-    #expect(edges.trailing == true)
-}
-
 // MARK: - accessibilityStep
 
 @Test("accessibilityStep advances forward on the trailing edge in LTR")
@@ -189,7 +159,7 @@ func stepScrollAdvancesToTarget() {
     let scrollContent = CarouselRowScrollContent(
         items: Array(1...6), idKeyPath: \Int.self, sizing: .fitContent, spacing: 16,
         snapping: .free, rows: 2, rowHeight: 80, content: { value, _ in Text(value.formatted()) },
-        viewportWidth: .constant(300), geometry: .constant(CarouselGeometry()),
+        viewportWidth: .constant(300),
         scrollTarget: Binding(get: { target }, set: { target = $0 })
     )
     scrollContent.stepScroll(edge: .trailing)

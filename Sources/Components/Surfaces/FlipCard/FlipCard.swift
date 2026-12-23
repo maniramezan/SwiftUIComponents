@@ -13,7 +13,7 @@ import SwiftUI
 /// `Binding<Bool>` when you need to read or change it externally (e.g. a "reveal answer"
 /// button elsewhere on screen).
 ///
-/// Each face is wrapped in a ``CardSurface`` and sized to fill the available width so the
+/// Each face is wrapped in a themed card surface and sized to fill the available width so the
 /// card stays a stable size across the flip.
 ///
 /// ```swift
@@ -131,7 +131,7 @@ public struct FlipCard<Front: View, Back: View>: View {
 }
 
 /// One face of a ``FlipCard``: its content padded and wrapped in a themed
-/// ``CardSurface``.
+/// card surface.
 ///
 /// A dedicated `View` type — rather than an inline `@ViewBuilder` method —
 /// so SwiftUI can diff and update each face independently.

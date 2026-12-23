@@ -9,8 +9,8 @@ import SwiftUI
 /// The row is **browse-only**: it holds no selection and reports nothing back.
 /// Size its items with ``CarouselItemSizing`` (a peeking layout, a fixed width,
 /// or intrinsic width) and control how it settles with ``CarouselSnapping``.
-/// The scrollable edges are veiled by a gradient that fades away once that end
-/// is reached, matching the affordance used by `SegmentedPicker`.
+/// Items fade out at an edge while more content is clipped beyond it, and the fade
+/// disappears once that end is reached.
 ///
 /// ```swift
 /// // Peeking featured cards
@@ -44,7 +44,6 @@ where Data: RandomAccessCollection, ID: Hashable, Content: View {
     let rowHeight: CGFloat?
     let content: (Data.Element, Int) -> Content
 
-    @State var geometry = CarouselGeometry()
     @State var viewportWidth: CGFloat = 0
     @State var scrollTarget: ID?
 
@@ -223,14 +222,7 @@ public extension CarouselRow where Data.Element: Identifiable, ID == Data.Elemen
     }
 }
 
-// MARK: - Scroll geometry snapshot
-
-/// The row's scroll geometry snapshot, tracked via `onScrollGeometryChange` to
-/// drive the edge-fade veil and accessibility scrolling.
-///
-/// Alias for the shared ``ScrollGeometrySnapshot`` used by every scrollable
-/// component that veils its edges.
-typealias CarouselGeometry = ScrollGeometrySnapshot
+// MARK: - Viewport width
 
 /// Preference key that reports the row's allocated width. Measuring the width
 /// with a `GeometryReader` (rather than the scroll-geometry callback) yields a

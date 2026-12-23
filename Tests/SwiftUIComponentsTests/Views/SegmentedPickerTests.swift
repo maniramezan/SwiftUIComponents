@@ -5,64 +5,6 @@ import Testing
 // Reuses the `MenuPickerTestItem` fixture defined in `MenuPickerTests.swift`,
 // which is internal to the same test module.
 
-// MARK: - edgeFade helper
-
-@Test("edgeFade returns no fade when content fits the viewport")
-func edgeFadeReturnsNoFadeWhenContentFits() {
-    let edges = SegmentedPicker<MenuPickerTestItem, Text>.edgeFade(
-        contentOffsetX: 0,
-        contentWidth: 200,
-        viewportWidth: 300
-    )
-    #expect(edges.leading == false)
-    #expect(edges.trailing == false)
-}
-
-@Test("edgeFade fades only the trailing edge at the start of the scroll")
-func edgeFadeReturnsTrailingOnlyAtLeftEdge() {
-    let edges = SegmentedPicker<MenuPickerTestItem, Text>.edgeFade(
-        contentOffsetX: 0,
-        contentWidth: 600,
-        viewportWidth: 300
-    )
-    #expect(edges.leading == false)
-    #expect(edges.trailing == true)
-}
-
-@Test("edgeFade fades only the leading edge at the end of the scroll")
-func edgeFadeReturnsLeadingOnlyAtRightEdge() {
-    let edges = SegmentedPicker<MenuPickerTestItem, Text>.edgeFade(
-        contentOffsetX: 300,
-        contentWidth: 600,
-        viewportWidth: 300
-    )
-    #expect(edges.leading == true)
-    #expect(edges.trailing == false)
-}
-
-@Test("edgeFade fades both edges in the middle of the scroll")
-func edgeFadeReturnsBothInTheMiddle() {
-    let edges = SegmentedPicker<MenuPickerTestItem, Text>.edgeFade(
-        contentOffsetX: 150,
-        contentWidth: 600,
-        viewportWidth: 300
-    )
-    #expect(edges.leading == true)
-    #expect(edges.trailing == true)
-}
-
-@Test("edgeFade ignores sub-threshold offsets")
-func edgeFadeHonorsThresholdSlop() {
-    let edges = SegmentedPicker<MenuPickerTestItem, Text>.edgeFade(
-        contentOffsetX: 0.5,
-        contentWidth: 600,
-        viewportWidth: 300,
-        threshold: 1
-    )
-    #expect(edges.leading == false)
-    #expect(edges.trailing == true)
-}
-
 // MARK: - accessibilityStep helper
 
 @Test("accessibilityStep maps edges to selection deltas in LTR")

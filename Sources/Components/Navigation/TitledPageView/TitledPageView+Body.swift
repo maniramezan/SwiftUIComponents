@@ -146,7 +146,7 @@ struct TitledPageViewPagedContent<Element, ID: Hashable, PageContent: View>: Vie
                         )
                         jump(to: newIdx, reduceMotion: reduceMotion)
                     },
-                    minimumHitTarget: theme.motion.minimumHitTarget
+                    minimumHitTarget: theme.controls.minimumHitTarget
                 )
             }
         }
@@ -258,11 +258,11 @@ struct TitledPageViewPagedContent<Element, ID: Hashable, PageContent: View>: Vie
             isSwipeHintPlaying = true
             // Shifting content left reveals the next page in both LTR (next is right)
             // and RTL (next is left in physical layout), and keeps hintProgress positive.
-            withAnimation(.easeOut(duration: 0.3)) {
+            withAnimation(theme.motion.selectionAnimation) {
                 swipeHintOffset = -hintDistance
             }
             try await Task.sleep(for: .seconds(0.38))
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.68)) {
+            withAnimation(theme.motion.selectionAnimation) {
                 swipeHintOffset = 0
             }
             try await Task.sleep(for: .seconds(0.5))
@@ -306,7 +306,7 @@ struct TitledPageViewPagesScrollView<Element, ID: Hashable, PageContent: View>: 
     }
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(collection.entries) { page in
                     content(page.element)
@@ -319,6 +319,7 @@ struct TitledPageViewPagesScrollView<Element, ID: Hashable, PageContent: View>: 
             .offset(x: swipeHintOffset)
             .scrollTargetLayout()
         }
+        .scrollIndicators(.hidden)
         .scrollTargetBehavior(.paging)
         .scrollDisabled(isSwipeHintPlaying)
         .scrollPosition(id: scrollPositionBinding)
@@ -376,7 +377,7 @@ struct TitledPageCrossfadeContent<Element, ID: Hashable, PageContent: View>: Vie
         .animation(theme.motion.animation(reducingMotion: true), value: activeID)
         .gesture(
             DragGesture().onEnded { value in
-                guard abs(value.translation.width) > theme.motion.minimumHitTarget else { return }
+                guard abs(value.translation.width) > theme.controls.minimumHitTarget else { return }
                 let physicalStep = value.translation.width < 0 ? 1 : -1
                 onStep(layoutDirection == .rightToLeft ? -physicalStep : physicalStep)
             }

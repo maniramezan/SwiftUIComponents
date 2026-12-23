@@ -69,7 +69,7 @@ public struct ToastView: View {
                         .foregroundStyle(accentColor)
                 }
                 .buttonStyle(.plain)
-                .frame(minWidth: theme.motion.minimumHitTarget, minHeight: theme.motion.minimumHitTarget)
+                .frame(minWidth: theme.controls.minimumHitTarget, minHeight: theme.controls.minimumHitTarget)
             }
         }
         .padding(.vertical, theme.spacing.oneAndHalfUnits)

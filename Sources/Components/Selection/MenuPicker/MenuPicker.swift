@@ -120,7 +120,7 @@ public struct MenuPicker<Item: MenuPickerItem>: View {
                         width: requiredWidth,
                         horizontalPadding: theme.spacing.oneAndHalfUnits,
                         verticalPadding: theme.spacing.oneUnit,
-                        minimumHitTarget: theme.motion.minimumHitTarget,
+                        minimumHitTarget: theme.controls.minimumHitTarget,
                         triggerFont: theme.typography.control,
                         isPresented: $isListPresented
                     )
@@ -130,7 +130,7 @@ public struct MenuPicker<Item: MenuPickerItem>: View {
                         currentValue: $currentValue,
                         horizontalPadding: theme.spacing.oneAndHalfUnits,
                         verticalPadding: theme.spacing.oneUnit,
-                        minimumHitTarget: theme.motion.minimumHitTarget,
+                        minimumHitTarget: theme.controls.minimumHitTarget,
                         triggerFont: theme.typography.controlUIFont,
                         foregroundColor: theme.colors.textPrimary,
                         width: requiredWidth,
@@ -191,7 +191,8 @@ private extension MenuPicker {
         func measureWidth(for font: UIFont) -> CGFloat {
             let textWidth = Self.maximumLabelWidth(labels, font: font)
             return max(
-                theme.motion.minimumHitTarget, textWidth + (theme.spacing.oneAndHalfUnits * 2) + theme.spacing.halfUnit)
+                theme.controls.minimumHitTarget,
+                textWidth + (theme.spacing.oneAndHalfUnits * 2) + theme.spacing.halfUnit)
         }
     }
 #elseif canImport(AppKit)

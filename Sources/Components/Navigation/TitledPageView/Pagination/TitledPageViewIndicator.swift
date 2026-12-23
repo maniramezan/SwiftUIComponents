@@ -181,7 +181,7 @@ private func indicatorPreviewStyle(theme: any Theme) -> ResolvedPaginationStyle 
             currentTitle: "Spotlight: Health",
             onJump: { _ in },
             onAdjustableStep: { _ in },
-            minimumHitTarget: theme.motion.minimumHitTarget
+            minimumHitTarget: theme.controls.minimumHitTarget
         )
         .padding(theme.spacing.twoUnits)
     }
@@ -198,7 +198,7 @@ private func indicatorPreviewStyle(theme: any Theme) -> ResolvedPaginationStyle 
             currentTitle: "Spotlight: Health",
             onJump: { _ in },
             onAdjustableStep: { _ in },
-            minimumHitTarget: theme.motion.minimumHitTarget
+            minimumHitTarget: theme.controls.minimumHitTarget
         )
         .padding(.horizontal, theme.spacing.twoUnits)
     }

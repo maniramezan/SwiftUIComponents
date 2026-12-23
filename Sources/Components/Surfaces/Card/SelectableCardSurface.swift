@@ -1,34 +1,15 @@
 import DesignSystem
 import SwiftUI
 
-/// Applies an interactive adaptive surface with a selection-state tint.
-///
-/// ```swift
-/// Text("Option A")
-///     .padding()
-///     .designSelectableCardSurface(isSelected: selectedOption == .a)
-/// ```
-///
-/// Uses a glass effect on iOS/macOS 26+ with an accent tint when selected, or an
-/// ultraThinMaterial with an accent overlay stroke on older systems.
-public struct SelectableCardSurface: ViewModifier {
-    private let isSelected: Bool
-    private let cornerRadius: CGFloat?
+/// Applies an interactive adaptive surface with a selection-state tint. See
+/// `designSelectableCardSurface(isSelected:cornerRadius:)`.
+struct SelectableCardSurface: ViewModifier {
+    let isSelected: Bool
+    let cornerRadius: CGFloat?
     @Environment(\.designTheme) private var theme
 
-    /// Creates a selectable card surface modifier.
-    /// - Parameters:
-    ///   - isSelected: Whether this card is in the selected state.
-    ///   - cornerRadius: Corner radius override. Defaults to `theme.radius.oneAndHalfUnits`.
-    public init(isSelected: Bool, cornerRadius: CGFloat? = nil) {
-        self.isSelected = isSelected
-        self.cornerRadius = cornerRadius
-    }
-
-    /// Applies the selectable card surface to the wrapped content — glass with accent tint on
-    /// iOS/macOS 26+, `ultraThinMaterial` with an accent stroke on older systems.
     @ViewBuilder
-    public func body(content: Content) -> some View {
+    func body(content: Content) -> some View {
         let radius = cornerRadius ?? theme.radius.oneAndHalfUnits
         let useCompatibility = Bundle.requiresDesignCompatibility
         if #available(iOS 26, macOS 26, *), !useCompatibility {
@@ -57,6 +38,17 @@ public struct SelectableCardSurface: ViewModifier {
 
 public extension View {
     /// Applies an interactive adaptive card surface with selection state.
+    ///
+    /// Uses a glass effect on iOS/macOS 26+ with an accent tint when selected, or an
+    /// `ultraThinMaterial` with an accent outline on older systems and when the
+    /// `UIDesignRequiresCompatibility` Info.plist key is `true`.
+    ///
+    /// ```swift
+    /// Text("Option A")
+    ///     .padding()
+    ///     .designSelectableCardSurface(isSelected: selectedOption == .a)
+    /// ```
+    ///
     /// - Parameters:
     ///   - isSelected: Whether the card should render with the selected accent treatment.
     ///   - cornerRadius: Optional corner radius override; defaults to the active theme radius.

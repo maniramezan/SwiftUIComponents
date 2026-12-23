@@ -1,19 +1,12 @@
 import DesignSystem
 import SwiftUI
 
-/// Applies typography and foreground color from the active design theme.
-///
-public struct TypeStyle: ViewModifier {
-    private let role: TextRole
+/// Applies a role's font and foreground color. See `designTextStyle(_:)`.
+struct TypeStyle: ViewModifier {
+    let role: TextRole
     @Environment(\.designTheme) private var theme
 
-    /// Creates a text-style modifier.
-    public init(_ role: TextRole) {
-        self.role = role
-    }
-
-    /// Applies the themed font and foreground color to the wrapped content.
-    public func body(content: Content) -> some View {
+    func body(content: Content) -> some View {
         content
             .font(font)
             .foregroundStyle(color)
@@ -49,9 +42,11 @@ public struct TypeStyle: ViewModifier {
 }
 
 public extension View {
-    /// Applies a themed text style.
+    /// Applies the font and foreground color the active theme gives a text role.
+    ///
+    /// - Parameter role: The semantic role of the text.
     func designTextStyle(_ role: TextRole) -> some View {
-        modifier(TypeStyle(role))
+        modifier(TypeStyle(role: role))
     }
 }
 

@@ -61,9 +61,10 @@ See <doc:QuestionnaireGuide> for composition guidance and additional survey form
 
 ### Controls
 
+Filter a numeric field with `numericInput(text:allowsDecimal:allowsNegative:)`; see <doc:Modifiers>.
+
 - ``SearchBar``
 - ``TextInputField``
-- ``NumericInput``
 - ``ThemeToggleStyle``
 - ``QuestionnaireView``
 - ``QuestionnaireQuestion``
@@ -83,7 +84,6 @@ See <doc:QuestionnaireGuide> for composition guidance and additional survey form
 - ``SelectionListContentView``
 - ``SelectionNode``
 - ``PillChip``
-- ``PillMetrics``
 - ``ActionPill``
 
 ### Indicators
@@ -95,11 +95,13 @@ See <doc:QuestionnaireGuide> for composition guidance and additional survey form
 ### Typography
 
 - ``TextRole``
-- ``TypeStyle``
 - ``TypographySlot``
 - ``DesignText``
 
 ### Surfaces
+
+Card, capsule, input, selectable, notice, and adaptive glass surfaces are `View` modifiers; see
+<doc:Modifiers>.
 
 ``OrbitingSphere`` takes only identifiable models and center/satellite content builders.
 Use `sphereOrbitStyle(_:)` for projection, `sphereOrbitPaused(_:)` to pause continuous motion,
@@ -126,13 +128,7 @@ Disappearing pauses elapsed time; reappearing resumes accumulated motion while t
 - ``SphereOrbitTilt``
 - ``SphereOrbitConfiguration``
 - ``SphereOrbitMotion``
-
-- ``CardSurface``
-- ``CapsuleSurface``
-- ``InputSurface``
-- ``AdaptiveSurface``
 - ``AdaptiveSurfaceShape``
-- ``SelectableCardSurface``
 - ``FlipCard``
 - ``DisclosureCard``
 - ``FlipAxis``
@@ -197,7 +193,6 @@ keeps view initialization cheap; pending preparation displays the current source
 - ``LoadMoreFooter``
 - ``ErrorBanner``
 - ``ErrorSection``
-- ``NoticeCard``
 - ``ToastView``
 - ``ToastRole``
 - ``ToastAction``

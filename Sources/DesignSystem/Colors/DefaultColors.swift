@@ -6,11 +6,10 @@ public struct DefaultColors: ColorTheme {
     public init() {}
 
     @MainActor public var background: Color { platformColor(systemBackground: .background) }
-    @MainActor public var backgroundSecondary: Color { platformColor(systemBackground: .secondaryBackground) }
     @MainActor public var container: Color { platformColor(systemBackground: .secondaryBackground) }
     @MainActor public var containerSecondary: Color { platformColor(systemBackground: .tertiaryBackground) }
-    /// Unselected segmented-control trough fill matching native platform controls.
-    @MainActor public var segmentUnselectedBackground: Color { platformFill(.tertiary) }
+    /// Control track fill matching native platform controls.
+    @MainActor public var controlTrack: Color { platformFill(.tertiary) }
     @MainActor public var primary: Color { .accentColor }
     @MainActor public var onPrimary: Color { .white }
     @MainActor public var textPrimary: Color { .primary }
