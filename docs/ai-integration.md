@@ -230,10 +230,11 @@ All `colors` and `typography` access is @MainActor — use only from View.body o
 ### Component Reference
 
 Buttons:
-    ThemeButton("Label", role: .primary, isLoading: false) { }
-    // roles: .primary (default) | .secondary | .tertiary | .destructive
-    ThemeButton(role: .secondary, action: { }) { Label("Share", systemImage: "square.and.arrow.up") }
-    Button("Label") { }.buttonStyle(ThemeButtonStyle(role: .primary))
+    ThemeButton("Label", variant: .primary, isLoading: false) { }
+    // ThemeButtonVariant: .primary (default) | .secondary | .tertiary | .destructive
+    ThemeButton(variant: .secondary, action: { }) { Label("Share", systemImage: "square.and.arrow.up") }
+    Button("Label") { }.buttonStyle(.theme)
+    Button("Label") { }.buttonStyle(.theme(.secondary))
     // height and insets come from theme.controls for the environment's control size
     ThemeButton("Label") { }.controlSize(.small)
 
@@ -276,7 +277,8 @@ Floating action buttons:
     Escape and accessibility escape dismiss the strip; outside-tap dismissal is caller-managed.
 
 Compact action:
-    CompactActionButton(title: "Action", icon: "star", isDisabled: false) { performAction() }
+    CompactActionButton(title: "Action", icon: "star") { performAction() }
+        .disabled(isBusy)
 
 Section header:
     SectionHeader(title: "Items", actionLabel: "Action", onAction: { performAction() }, titleFont: nil)

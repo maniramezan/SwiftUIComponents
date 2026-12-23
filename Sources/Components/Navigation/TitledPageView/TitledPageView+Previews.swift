@@ -116,7 +116,7 @@ private let titledPageViewPreviewPages: [TitledPageViewPreviewPage] = [
                 selection = 0
                 hintToken = UUID()
             }
-            .buttonStyle(ThemeButtonStyle(role: .secondary))
+            .buttonStyle(.theme(.secondary))
         }
         .padding(theme.spacing.twoUnits)
     }
@@ -150,7 +150,7 @@ private let titledPageViewPreviewPages: [TitledPageViewPreviewPage] = [
                 selection = 0
                 hintToken = UUID()
             }
-            .buttonStyle(ThemeButtonStyle(role: .secondary))
+            .buttonStyle(.theme(.secondary))
         }
         .padding(theme.spacing.twoUnits)
     }

@@ -56,8 +56,8 @@ struct ToastDetailView: View {
                 ShowcaseSection("Presentation") {
                     VStack(spacing: theme.spacing.oneUnit) {
                         ThemeButton("Show bottom toast (auto-dismiss)") { showBottom = true }
-                        ThemeButton("Show top toast (auto-dismiss)", role: .secondary) { showTop = true }
-                        ThemeButton("Show persistent toast with Undo", role: .secondary) { showPersistent = true }
+                        ThemeButton("Show top toast (auto-dismiss)", variant: .secondary) { showTop = true }
+                        ThemeButton("Show persistent toast with Undo", variant: .secondary) { showPersistent = true }
                         Text("Undo tapped \(undoCount) time(s)")
                             .designTextStyle(.secondary)
                     }
