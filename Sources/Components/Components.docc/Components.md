@@ -210,7 +210,6 @@ keeps view initialization cheap; pending preparation displays the current source
 - ``AssistantConversationList``
 - ``AssistantQuickActionChipRow``
 - ``AssistantQuickActionState``
-- ``AssistantQuickActionChipForegroundRole``
 - ``AssistantContextCard``
 - ``AssistantDisclaimerFooter``
 - ``AssistantStatusBanner``

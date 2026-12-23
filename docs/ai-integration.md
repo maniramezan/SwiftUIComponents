@@ -597,6 +597,8 @@ Assistant conversation UI (streaming chat feature: quick-action chips + turn log
         contentLayoutDirection: .rightToLeft
     )
     // Actions must be Identifiable. Each action can be available, used, disabled, or hidden.
+    // Overflowing chips scroll horizontally with a fading edge. Unused chips that cannot be selected
+    // (disabled, isInteractionEnabled: false, or .disabled(true)) use theme.colors.disabled.
     AssistantQuickActionChipRow(
         actions: actions, isInteractionEnabled: !isBusy,
         // return .available to renew an action
