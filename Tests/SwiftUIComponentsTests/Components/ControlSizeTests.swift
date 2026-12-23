@@ -20,6 +20,9 @@
 
             #expect(height(of: ThemeButton("Action") {}.controlSize(controlSize)) == expected)
             #expect(height(of: PillChip("Option", isSelected: true) {}.controlSize(controlSize)) == expected)
+            #expect(height(of: CompactActionButton(title: "Go", icon: "star") {}.controlSize(controlSize)) == expected)
+            let picker = MenuPicker(items: [1, 2], id: \.self, selection: .constant(1), title: \.description)
+            #expect(height(of: picker.controlSize(controlSize)) == expected)
         }
 
         @Test("A button with a clear fill responds across everything it draws, not just its text")

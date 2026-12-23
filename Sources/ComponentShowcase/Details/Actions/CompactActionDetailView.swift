@@ -6,6 +6,7 @@ struct CompactActionDetailView: View {
     @State private var title = "Action"
     @State private var icon = "star"
     @State private var disabled = false
+    @State private var controlSize = ControlSize.regular
     @State private var taps = 0
     @Environment(\.designTheme) private var theme
 
@@ -14,6 +15,7 @@ struct CompactActionDetailView: View {
             ShowcaseSection("Settings") {
                 ShowcaseTextField("Title", text: $title)
                 ShowcaseTextField("System image", text: $icon)
+                ShowcaseControlSizePicker(selection: $controlSize)
                 Toggle("Disabled", isOn: $disabled)
             }
 
@@ -32,6 +34,7 @@ struct CompactActionDetailView: View {
                 .disabled(disabled)
             }
         }
+        .controlSize(controlSize)
     }
 }
 

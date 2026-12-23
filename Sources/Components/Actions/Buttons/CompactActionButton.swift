@@ -6,8 +6,11 @@ import SwiftUI
 ///
 /// Tuned for "quick action" affordances (Translate, Simplify, Explain, etc.)
 /// that sit alongside content rather than standing alone as a primary CTA.
-/// Uses the theme's prominent button styling tinted with
-/// `theme.colors.primary` and `theme.colors.onPrimary` for the label.
+/// Draws a capsule filled with `theme.colors.primary`, with the label in
+/// `theme.colors.onPrimary`.
+///
+/// `controlSize(_:)` selects the height and insets from `theme.controls`. The touch area
+/// never shrinks below `theme.controls.minimumHitTarget`.
 ///
 /// ```swift
 /// HStack {
@@ -17,17 +20,14 @@ import SwiftUI
 /// ```
 ///
 /// Disable it with SwiftUI's `.disabled(_:)`: it then stops responding to taps,
-/// reports the disabled state to assistive technologies, and takes on the standard
-/// dimmed appearance. The disabled-state transition uses the theme motion for the
+/// reports the disabled state to assistive technologies, and dims to
+/// `theme.controls.disabledOpacity`. The disabled-state transition uses the theme motion for the
 /// current Reduce Motion setting.
 public struct CompactActionButton: View {
 
     private let title: String
     private let icon: String
     private let action: () -> Void
-    @Environment(\.designTheme) private var theme
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Creates a compact action button.
     ///
@@ -44,16 +44,28 @@ public struct CompactActionButton: View {
     public var body: some View {
         Button(action: action) {
             Label(title, systemImage: icon)
-                .font(theme.typography.subheadlineMedium)
-                .foregroundStyle(theme.colors.onPrimary)
-                .padding(.horizontal, theme.spacing.oneAndHalfUnits)
-                .padding(.vertical, theme.spacing.oneUnit)
-                .frame(minHeight: theme.controls.minimumHitTarget)
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.capsule)
-        .tint(theme.colors.primary)
-        .animation(theme.motion.animation(reducingMotion: reduceMotion), value: isEnabled)
+        .buttonStyle(CompactActionButtonStyle())
+    }
+}
+
+/// The capsule of a ``CompactActionButton``. The system's prominent style adds its own insets
+/// around the label, so it cannot match `theme.controls`.
+private struct CompactActionButtonStyle: ButtonStyle {
+    @Environment(\.designTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        let animation = theme.motion.animation(reducingMotion: reduceMotion)
+        configuration.label
+            .font(theme.typography.subheadlineMedium)
+            .foregroundStyle(theme.colors.onPrimary)
+            .designPillMetrics()
+            .background(theme.colors.primary, in: Capsule(style: .continuous))
+            .opacity(theme.controls.opacity(isEnabled: isEnabled, isPressed: configuration.isPressed))
+            .animation(animation, value: isEnabled)
+            .animation(animation, value: configuration.isPressed)
     }
 }
 
