@@ -52,7 +52,7 @@ struct ToastDetailView: View {
                 ShowcaseSection("Presentation") {
                     VStack(spacing: theme.spacing.oneUnit) {
                         ThemeButton("Present") { isPresented = true }
-                        ThemeButton("Replace the message", role: .secondary) {
+                        ThemeButton("Replace the message", variant: .secondary) {
                             replacements += 1
                             message = "Replacement \(replacements)"
                             isPresented = true

@@ -36,7 +36,7 @@ struct EmptyStateDetailView: View {
                     message: "Try adjusting your search or filters.",
                     systemImage: "magnifyingglass"
                 ) {
-                    ThemeButton("Reset Filters", role: .secondary) {}
+                    ThemeButton("Reset Filters", variant: .secondary) {}
                 }
             }
 

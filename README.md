@@ -53,7 +53,7 @@ struct ContentView: View {
     var body: some View {
         VStack {
             SearchBar(text: $query, placeholder: "Search components")
-            ThemeButton("Submit", role: .primary) {
+            ThemeButton("Submit", variant: .primary) {
                 // handle tap
             }
         }

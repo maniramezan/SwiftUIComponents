@@ -230,10 +230,11 @@ All `colors` and `typography` access is @MainActor — use only from View.body o
 ### Component Reference
 
 Buttons:
-    ThemeButton("Label", role: .primary, isLoading: false) { }
-    // roles: .primary (default) | .secondary | .tertiary | .destructive
-    ThemeButton(role: .secondary, action: { }) { Label("Share", systemImage: "square.and.arrow.up") }
-    Button("Label") { }.buttonStyle(ThemeButtonStyle(role: .primary))
+    ThemeButton("Label", variant: .primary, isLoading: false) { }
+    // ThemeButtonVariant: .primary (default) | .secondary | .tertiary | .destructive
+    ThemeButton(variant: .secondary, action: { }) { Label("Share", systemImage: "square.and.arrow.up") }
+    Button("Label") { }.buttonStyle(.theme)
+    Button("Label") { }.buttonStyle(.theme(.secondary))
     // height and insets come from theme.controls for the environment's control size
     ThemeButton("Label") { }.controlSize(.small)
 
@@ -274,9 +275,12 @@ Floating action buttons:
     .disabled() disables the whole component. Empty items log a fault, disable the trigger,
     and reset expansion. Selection collapses before onSelect unless collapsesOnSelection is false.
     Escape and accessibility escape dismiss the strip; outside-tap dismissal is caller-managed.
+    Collapsing by the trigger, a selection, or Escape returns focus to the trigger, before onSelect
+    runs. A collapse you drive through isExpanded leaves focus where it is.
 
 Compact action:
-    CompactActionButton(title: "Action", icon: "star", isDisabled: false) { performAction() }
+    CompactActionButton(title: "Action", icon: "star") { performAction() }
+        .disabled(isBusy)
 
 Section header:
     SectionHeader(title: "Items", actionLabel: "Action", onAction: { performAction() }, titleFont: nil)
@@ -603,6 +607,8 @@ Assistant conversation UI (streaming chat feature: quick-action chips + turn log
         contentLayoutDirection: .rightToLeft
     )
     // Actions must be Identifiable. Each action can be available, used, disabled, or hidden.
+    // Overflowing chips scroll horizontally with a fading edge. Unused chips that cannot be selected
+    // (disabled, isInteractionEnabled: false, or .disabled(true)) use theme.colors.disabled.
     AssistantQuickActionChipRow(
         actions: actions, isInteractionEnabled: !isBusy,
         // return .available to renew an action

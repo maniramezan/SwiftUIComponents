@@ -242,7 +242,7 @@ private struct ToastPreviewHost: View {
     var body: some View {
         VStack(spacing: theme.spacing.twoUnits) {
             ThemeButton("Show auto-dismiss toast") { showAutoDismiss = true }
-            ThemeButton("Show persistent toast", role: .secondary) { showPersistent = true }
+            ThemeButton("Show persistent toast", variant: .secondary) { showPersistent = true }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .toast("Saved to your library", role: .success, isPresented: $showAutoDismiss)

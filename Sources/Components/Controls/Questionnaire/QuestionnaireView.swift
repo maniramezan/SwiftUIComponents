@@ -578,7 +578,7 @@ private struct QuestionnaireControls: View {
         VStack(spacing: theme.spacing.oneUnit) {
             HStack(spacing: theme.spacing.oneAndHalfUnits) {
                 if canGoBack {
-                    ThemeButton(String(localized: Strings.Questionnaire.back), role: .secondary, action: onBack)
+                    ThemeButton(String(localized: Strings.Questionnaire.back), variant: .secondary, action: onBack)
                 }
                 ThemeButton(
                     isLastPage ? submitTitle : String(localized: Strings.Questionnaire.next),
@@ -587,7 +587,7 @@ private struct QuestionnaireControls: View {
                 .disabled(!canAdvance)
             }
             if showsSkip {
-                ThemeButton(String(localized: Strings.Questionnaire.skip), role: .tertiary, action: onSkip)
+                ThemeButton(String(localized: Strings.Questionnaire.skip), variant: .tertiary, action: onSkip)
             }
         }
     }

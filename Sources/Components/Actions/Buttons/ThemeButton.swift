@@ -7,30 +7,36 @@ import SwiftUI
 /// a built-in loading state that a plain `ButtonStyle` cannot provide.
 ///
 /// ```swift
-/// ThemeButton("Save", role: .primary, isLoading: isSaving) {
+/// ThemeButton("Save", isLoading: isSaving) {
 ///     await save()
 /// }
 ///
-/// ThemeButton("Delete", role: .destructive) {
+/// ThemeButton("Delete", variant: .destructive) {
 ///     confirmDeletion()
 /// }
 /// ```
 ///
 
 public struct ThemeButton<Label: View>: View {
-    private let role: ThemeButtonRole
+    private let variant: ThemeButtonVariant
     private let isLoading: Bool
     private let action: () -> Void
     @ViewBuilder private let label: Label
 
     /// Creates a themed button.
+    ///
+    /// - Parameters:
+    ///   - variant: The visual emphasis. Defaults to `.primary`.
+    ///   - isLoading: Replaces the label with a spinner and disables the button.
+    ///   - action: Invoked when the button is activated.
+    ///   - label: Content displayed inside the button.
     public init(
-        role: ThemeButtonRole = .primary,
+        variant: ThemeButtonVariant = .primary,
         isLoading: Bool = false,
         action: @escaping () -> Void,
         @ViewBuilder label: () -> Label
     ) {
-        self.role = role
+        self.variant = variant
         self.isLoading = isLoading
         self.action = action
         self.label = label()
@@ -46,7 +52,7 @@ public struct ThemeButton<Label: View>: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(ThemeButtonStyle(role: role))
+        .buttonStyle(.theme(variant))
         .disabled(isLoading)
         .accessibilityValue(isLoading ? Text(Strings.Button.loading) : Text(verbatim: ""))
     }
@@ -54,13 +60,19 @@ public struct ThemeButton<Label: View>: View {
 
 public extension ThemeButton where Label == Text {
     /// Creates a themed text button.
+    ///
+    /// - Parameters:
+    ///   - title: Caller-localized title, rendered verbatim.
+    ///   - variant: The visual emphasis. Defaults to `.primary`.
+    ///   - isLoading: Replaces the title with a spinner and disables the button.
+    ///   - action: Invoked when the button is activated.
     init(
         _ title: String,
-        role: ThemeButtonRole = .primary,
+        variant: ThemeButtonVariant = .primary,
         isLoading: Bool = false,
         action: @escaping () -> Void
     ) {
-        self.init(role: role, isLoading: isLoading, action: action) {
+        self.init(variant: variant, isLoading: isLoading, action: action) {
             Text(title)
         }
     }
@@ -70,9 +82,9 @@ public extension ThemeButton where Label == Text {
     PreviewContent { theme in
         VStack(spacing: theme.spacing.oneAndHalfUnits) {
             ThemeButton("Primary") {}
-            ThemeButton("Secondary", role: .secondary) {}
-            ThemeButton("Tertiary", role: .tertiary) {}
-            ThemeButton("Delete", role: .destructive) {}
+            ThemeButton("Secondary", variant: .secondary) {}
+            ThemeButton("Tertiary", variant: .tertiary) {}
+            ThemeButton("Delete", variant: .destructive) {}
             ThemeButton("Loading", isLoading: true) {}
         }
         .padding(theme.spacing.twoUnits)

@@ -62,7 +62,7 @@ struct FlipCardDetailView: View {
                     } back: {
                         FlipCardDetailFlashcard(title: "Thanks", subtitle: "English")
                     }
-                    ThemeButton("Flip", role: .secondary) { controlledFaceUp.toggle() }
+                    ThemeButton("Flip", variant: .secondary) { controlledFaceUp.toggle() }
                 }
             }
         }
