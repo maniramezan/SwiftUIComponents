@@ -129,7 +129,15 @@ struct SegmentedPickerScrollingRow<SelectionValue: Hashable, Style: ThemeSegment
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 SegmentedPickerRow(
-                    selection: $selection, segments: segments, selectedIndex: selectedIndex, style: style)
+                    selection: $selection, segments: segments, selectedIndex: selectedIndex, style: style
+                )
+                // A badge or label that changes width can push the selected segment under a fade.
+                .onGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.size.width
+                } action: { _ in
+                    guard let selectedID else { return }
+                    proxy.scrollTo(SegmentedPickerReveal.Target(segment: selectedID))
+                }
             }
             .scrollIndicators(.hidden)
             .scrollEdgeFade(length: SegmentedPickerReveal.margin(in: theme))
