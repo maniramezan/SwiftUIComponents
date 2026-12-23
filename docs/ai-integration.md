@@ -220,9 +220,7 @@ font — the call-site-safe alternative to passing a raw `Font`. `typography(_:)
 font only; compose `.foregroundStyle(…)` yourself. `TypographySlot.font(_:)` resolves the
 `Font` directly when a view needs the value.
 
-`Typography` requires `controlUIFont` on UIKit platforms and `controlNSFont` on AppKit.
-Provide those native fonts in custom conformers; picker triggers dispatch through the protocol.
-`DefaultTypography(fontFamily:)` applies its family to both SwiftUI and native control fonts.
+`DefaultTypography(fontFamily:)` applies its family to every slot, including `control`, which the pickers use.
 
 All `colors` and `typography` access is @MainActor — use only from View.body or @MainActor functions.
 
@@ -415,18 +413,18 @@ Filter chip:
     }
     ActionPill(action: openItem) { HStack { Text("Type").bold(); Text("Value") } }
 
-Picker (item must conform to MenuPickerItem: Hashable & Identifiable, var title: String; the package
-ships no conformances for Int/String — wrap them in your own type):
-    // The package does not conform Int or String to MenuPickerItem. Wrap scalar values:
-    struct NumberOption: MenuPickerItem { let id: Int; var title: String { String(id) } }
-    MenuPicker(items: allItems, currentValue: $selected)
-    MenuPicker(items: allItems, currentValue: $selected, onWidthChange: { newWidth in pickerWidth = newWidth })
+Picker (dropdown; no protocol to conform to: `id:` reads each item's unique selection value, `title:`
+its display text; the trigger is as wide as the widest title and uses theme.typography.control):
+    MenuPicker(items: flavors, id: \.id, selection: $flavorID, title: \.name)
+    MenuPicker(items: 9...17, id: \.self, selection: $hour, title: \.description,
+        onWidthChange: { newWidth in pickerWidth = newWidth })
     // preferredStyle: .automatic (default) falls back to a wheel sheet past ~30 items; .menu always
-    // uses the native dropdown regardless of count — use .menu to keep a picker visually consistent
+    // uses the native dropdown regardless of count. Use .menu to keep a picker visually consistent
     // with a sibling MenuPicker whose item count might otherwise cross that threshold.
-    MenuPicker(items: allItems, currentValue: $selected, preferredStyle: .menu)
-    // Force a wheel sheet even for short lists on iOS/Mac Catalyst; macOS uses a native dropdown.
-    MenuPicker(items: allItems, currentValue: $selected, preferredStyle: .wheel)
+    MenuPicker(items: flavors, id: \.id, selection: $flavorID, title: \.name, preferredStyle: .menu)
+    // Force a wheel sheet even for short lists on iOS/Mac Catalyst; macOS uses a dropdown.
+    MenuPicker(items: flavors, id: \.id, selection: $flavorID, title: \.name, preferredStyle: .wheel)
+    // Titles may repeat. A selection that no item has leaves the trigger blank (logged, never traps).
 
 Selection list (for `.sheet`/drawer or inline; single- or multiple-choice; rows are a SelectionNode<ID> tree of any depth — leaf nodes select on tap, parent nodes expand inline to reveal children and summarize the selected ones; node has id, title, optional subtitle/leadingGlyph, children; controlled + content-only — you present it and update selection/dismiss in the callback; isSearchable filters every level, case-insensitive):
     let nodes: [SelectionNode<String>] = [
@@ -817,7 +815,7 @@ Use the showcase for reference, not reuse:
 - Components include VoiceOver support out of the box (labels, traits, hidden decorations, Reduce Motion, adjustable/scroll actions on paged controls). `SegmentedPicker` segments are buttons read with the caller's label, the badge as the value and the selected trait; scrolling an overflowing picker never changes its selection.
 - `ConfirmToolbarButton` pins to the trailing edge on iOS 27+ (`.topBarPinnedTrailing`, falling back to `.topBarTrailing`) and uses `.confirmationAction` elsewhere; `DismissToolbarButton` uses `.cancellationAction` on every platform.
 - Buttons a component renders internally take optional automation identifiers and hints, since you cannot apply modifiers to them. Set them with methods of the component: `DismissToolbarButton { … }.accessibilityIdentifier("sheet.close").accessibilityHint("Discards changes")`, the same two on `ConfirmToolbarButton`, and `.retryAccessibilityIdentifier(_:)` / `.retryAccessibilityHint(_:)` on `AssistantConversationList`. `nil` (the default) keeps the system's own identifier. Hints are rendered verbatim, so pass localized text.
-- The package localizes only its own chrome (dismiss button, loading/typing announcements, error prefix, paginator + clear-search labels, the segmented picker's dot-badge value, questionnaire Back/Next/Done/Skip/Optional/progress labels, chat-composer placeholder, field name + send/voice button labels, floating action expanded/collapsed states) via a String Catalog in `Bundle.module`; supported locales are translated and validated in CI.
+- The package localizes only its own chrome (dismiss button, loading/typing announcements, error prefix, paginator + clear-search labels, the segmented picker's dot-badge value, the menu picker's labels and hint, questionnaire Back/Next/Done/Skip/Optional/progress labels, chat-composer placeholder, field name + send/voice button labels, floating action expanded/collapsed states) via a String Catalog in `Bundle.module`; supported locales are translated and validated in CI.
 - Content you pass in is rendered verbatim and is your app's responsibility to localize: `ThemeButton` titles, `SearchBar` and `ChatComposer` placeholders, `SelectionNode` titles, `TextInputField` titles and messages, `QuestionnaireQuestion` prompts/details/option titles/unit labels/boolean titles, `ListRow` text, `AvatarView` names, `ConfirmToolbarButton` accessibility label. Pass already-localized values (e.g. `String(localized:)`).
 
 ### Do Not
@@ -826,7 +824,7 @@ Use the showcase for reference, not reuse:
 - Don't import `ComponentShowcase` into production targets — it is a demo/reference layer.
 - Don't access `theme.colors` or `theme.typography` outside @MainActor — they are @MainActor-isolated.
 - Don't skip `.designTheme()` — a default exists but won't match your brand.
-- Don't conform `MenuPickerItem` items with only `Identifiable` — `Hashable` is also required.
+- Don't give two `MenuPicker` items the same `id:` value — the later one is left out.
 - Don't leave a `SegmentedPicker` segment without a tag of the selection's type — it is shown disabled and logged as a fault. Views inside a `ForEach` are tagged with the element's identity automatically.
 - Don't hand-roll a title-above-field form input or a settings row — use `TextInputField` and `ListRow`.
 - Don't rely on a numeric keyboard to filter text — apply `.numericInput(text:)` with the field's binding.

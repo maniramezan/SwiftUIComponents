@@ -196,6 +196,12 @@ enum Strings {
     }
 
     enum MenuPicker {
+        static let options = LocalizedStringResource(
+            "Options",
+            bundle: .atURL(Bundle.module.bundleURL),
+            comment: "Accessibility label of the menu picker's list of selectable values."
+        )
+
         static func selectedOption(_ title: String) -> LocalizedStringResource {
             LocalizedStringResource(
                 "Selected option: \(title)",

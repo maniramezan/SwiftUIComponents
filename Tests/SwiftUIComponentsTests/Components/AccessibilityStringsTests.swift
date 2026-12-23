@@ -11,6 +11,11 @@ import Testing
 @Suite("Accessibility strings")
 struct AccessibilityStringsTests {
 
+    @Test("menu picker list label resolves to \"Options\"")
+    func menuPickerOptionsLabel() {
+        #expect(String(localized: Strings.MenuPicker.options) == "Options")
+    }
+
     @Test("floating action expansion states resolve in the package bundle")
     func floatingActionExpansionStates() {
         #expect(String(localized: Strings.FloatingAction.expanded) == "Expanded")

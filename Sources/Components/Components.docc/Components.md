@@ -96,7 +96,6 @@ layout, scrolling, selection and accessibility.
 search filters every level, and a parent summarizes the selected rows below it.
 
 - ``MenuPicker``
-- ``MenuPickerItem``
 - ``MenuPicker/PresentationStyle``
 - ``MenuPicker/PresentationStyle/wheel``
 - ``SelectionListView``
