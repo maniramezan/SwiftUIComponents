@@ -158,5 +158,26 @@ struct ScrollAccessibilityStepTests {
             #expect(inner > 0.6)
             #expect(abs(unfaded - middle) < 0.02)
         }
+
+        @Test("Content drawn past the safe area stays visible and fades at the outer edge")
+        func reachesPastSafeArea() throws {
+            let hosted = HostedView(
+                InsetRow(scrollsToEnd: false)
+                    .safeAreaPadding(.horizontal, 60)
+                    .background(Color.blue),
+                size: Self.size, scale: 1
+            )
+            defer { hosted.close() }
+            #expect(hosted.waitForStableRender())
+            let png = try #require(hosted.renderPNG())
+            let bitmap = try #require(NSBitmapImageRep(data: png))
+
+            let outer = try contentAlpha(in: bitmap, distance: 1, from: .trailing, layoutDirection: .leftToRight)
+            let inSafeArea = try contentAlpha(in: bitmap, distance: 45, from: .trailing, layoutDirection: .leftToRight)
+            let middle = try contentAlpha(in: bitmap, distance: 90, from: .trailing, layoutDirection: .leftToRight)
+            #expect(outer < 0.2)
+            #expect(middle > 0.6)
+            #expect(abs(inSafeArea - middle) < 0.02)
+        }
     }
 #endif

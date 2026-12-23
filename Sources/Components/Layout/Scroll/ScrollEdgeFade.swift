@@ -47,6 +47,8 @@ private struct ScrollEdgeFade: ViewModifier {
                     length: length ?? theme.spacing.fourUnits,
                     overflow: overflow ?? ScrollEdgeOverflow()
                 )
+                // A scroll view draws its content through the safe area along its axis.
+                .ignoresSafeArea(edges: axis == .horizontal ? .horizontal : .vertical)
             }
     }
 }
