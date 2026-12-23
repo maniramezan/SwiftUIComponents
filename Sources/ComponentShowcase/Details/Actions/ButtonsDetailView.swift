@@ -4,7 +4,7 @@ import SwiftUI
 
 struct ButtonsDetailView: View {
     @State private var title = "Action"
-    @State private var role = 0
+    @State private var variant = ThemeButtonVariant.primary
     @State private var disabled = false
     @State private var prominent = false
     @State private var isLoading = false
@@ -13,53 +13,48 @@ struct ButtonsDetailView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.twoUnits) {
-            ShowcaseSection("Playground") {
+            ShowcaseSection("Settings") {
                 ShowcaseTextField("Title", text: $title)
-                ShowcasePicker("Role", selection: $role) {
-                    Text("Primary").tag(0)
-                    Text("Secondary").tag(1)
-                    Text("Tertiary").tag(2)
-                    Text("Destructive").tag(3)
+                ShowcasePicker("Variant", selection: $variant) {
+                    ForEach(ThemeButtonVariant.allCases, id: \.self) { variant in
+                        Text(Self.title(for: variant)).tag(variant)
+                    }
                 }
                 ShowcaseControlSizePicker(selection: $controlSize)
                 Toggle("Disabled", isOn: $disabled)
-                Toggle("Prominent native button", isOn: $prominent)
-                ThemeButton(
-                    title, role: [ThemeButtonRole.primary, .secondary, .tertiary, .destructive][role],
-                    isLoading: isLoading
-                ) {}
-                .disabled(disabled)
-                Button(title) {}.designAdaptiveButtonStyle(prominent: prominent).disabled(disabled)
+                Toggle("Loading (ThemeButton)", isOn: $isLoading)
+                Toggle("Prominent (adaptive style)", isOn: $prominent)
             }
 
-            ShowcaseSection("Roles") {
-                VStack(spacing: theme.spacing.oneUnit) {
-                    ThemeButton("Primary") {}
-                    ThemeButton("Secondary", role: .secondary) {}
-                    ThemeButton("Tertiary", role: .tertiary) {}
-                    ThemeButton("Destructive", role: .destructive) {}
-                }
+            ShowcaseSection("ThemeButton") {
+                ThemeButton(title, variant: variant, isLoading: isLoading) {}
+                    .disabled(disabled)
+                    .controlSize(controlSize)
             }
 
-            ShowcaseSection("Loading state") {
-                VStack(spacing: theme.spacing.oneUnit) {
-                    ThemeButton(isLoading ? "Loading…" : "Tap to load", isLoading: isLoading) {
-                        isLoading.toggle()
-                    }
-                    if isLoading {
-                        Button("Stop") { isLoading = false }
-                            .buttonStyle(.plain)
-                            .font(theme.typography.caption)
-                    }
-                }
+            ShowcaseSection("Native button with the theme style") {
+                Button(title) {}
+                    .buttonStyle(.theme(variant))
+                    .disabled(disabled)
+                    .controlSize(controlSize)
             }
 
-            ShowcaseSection("Disabled") {
-                ThemeButton("Disabled") {}
-                    .disabled(true)
+            ShowcaseSection("Native button with the adaptive style") {
+                Button(title) {}
+                    .designAdaptiveButtonStyle(prominent: prominent)
+                    .disabled(disabled)
+                    .controlSize(controlSize)
             }
         }
-        .controlSize(controlSize)
+    }
+
+    private static func title(for variant: ThemeButtonVariant) -> String {
+        switch variant {
+        case .primary: "Primary"
+        case .secondary: "Secondary"
+        case .tertiary: "Tertiary"
+        case .destructive: "Destructive"
+        }
     }
 }
 

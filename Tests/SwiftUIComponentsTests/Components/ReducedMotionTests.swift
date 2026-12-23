@@ -13,7 +13,7 @@ struct ReducedMotionTests {
         let state: LoadingState<String, SampleError> = .loading
         let view = VStack {
             Button("Action") {}
-                .buttonStyle(ThemeButtonStyle())
+                .buttonStyle(.theme)
             Toggle("Enabled", isOn: .constant(true))
                 .toggleStyle(ThemeToggleStyle())
             CompactActionButton(title: "Action", icon: "bolt") {}

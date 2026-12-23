@@ -27,7 +27,7 @@
             var taps = 0
             let hosted = HostedView(
                 Button("Action") { taps += 1 }
-                    .buttonStyle(ThemeButtonStyle(role: .secondary))
+                    .buttonStyle(.theme(.secondary))
                     .controlSize(.small)
                     .frame(width: 200, height: 100),
                 size: CGSize(width: 200, height: 100)
