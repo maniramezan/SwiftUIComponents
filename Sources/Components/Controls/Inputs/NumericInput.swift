@@ -1,38 +1,14 @@
 import Foundation
 import SwiftUI
 
-/// Filters a text input to decimal digits, with optional decimal and negative values.
-///
-/// Use `numericInput(text:allowsDecimal:allowsNegative:)` on a `TextField`
-/// or ``TextInputField`` with the same text binding. Filtering applies to the initial
-/// text, edits, pasted content, and changes to the options or environment locale.
-/// This modifier filters characters; it does not validate a range or round values.
-///
-/// ```swift
-/// TextInputField("Count", text: $count)
-///     .numericInput(text: $count)
-/// ```
-public struct NumericInput: ViewModifier {
-    @Binding private var text: String
-    private let allowsDecimal: Bool
-    private let allowsNegative: Bool
+/// Filters a text input to decimal digits. See `numericInput(text:allowsDecimal:allowsNegative:)`.
+struct NumericInput: ViewModifier {
+    @Binding var text: String
+    let allowsDecimal: Bool
+    let allowsNegative: Bool
     @Environment(\.locale) private var locale
 
-    /// Creates a numeric input filter.
-    ///
-    /// - Parameters:
-    ///   - text: The same binding used by the text input being filtered.
-    ///   - allowsDecimal: Allows one decimal separator from the environment locale.
-    ///     Defaults to `false`.
-    ///   - allowsNegative: Allows one leading minus sign. Defaults to `false`.
-    public init(text: Binding<String>, allowsDecimal: Bool = false, allowsNegative: Bool = false) {
-        self._text = text
-        self.allowsDecimal = allowsDecimal
-        self.allowsNegative = allowsNegative
-    }
-
-    /// Applies character filtering and a numeric keyboard on iOS and Mac Catalyst.
-    public func body(content: Content) -> some View {
+    func body(content: Content) -> some View {
         content
             .modifier(NumericInputKeyboard(allowsDecimal: allowsDecimal, allowsNegative: allowsNegative))
             .onChange(of: text, initial: true) { _, _ in
@@ -68,6 +44,12 @@ extension View {
     /// Initial text and later binding, locale, or option changes are filtered as well.
     /// On iOS and Mac Catalyst, this selects a number pad, decimal pad, or punctuation
     /// keyboard according to the allowed characters. Field styling is supplied by the caller.
+    /// This modifier filters characters; it does not validate a range or round values.
+    ///
+    /// ```swift
+    /// TextInputField("Count", text: $count)
+    ///     .numericInput(text: $count)
+    /// ```
     ///
     /// - Parameters:
     ///   - text: The same binding used by the text input being filtered.

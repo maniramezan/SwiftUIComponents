@@ -1,25 +1,12 @@
 import DesignSystem
 import SwiftUI
 
-/// Applies a themed capsule surface.
-///
-/// ```swift
-/// Text("Tag")
-///     .padding(.horizontal, 16)
-///     .padding(.vertical, 8)
-///     .designCapsuleSurface(isSelected: true)
-/// ```
-public struct CapsuleSurface: ViewModifier {
-    private let isSelected: Bool
+/// Applies a themed capsule surface. See `designCapsuleSurface(isSelected:)`.
+struct CapsuleSurface: ViewModifier {
+    let isSelected: Bool
     @Environment(\.designTheme) private var theme
 
-    /// Creates a capsule surface modifier.
-    public init(isSelected: Bool = false) {
-        self.isSelected = isSelected
-    }
-
-    /// Applies the capsule surface styling to the wrapped content.
-    public func body(content: Content) -> some View {
+    func body(content: Content) -> some View {
         content
             .background(
                 isSelected ? theme.colors.primary : theme.colors.containerSecondary, in: Capsule(style: .continuous)
