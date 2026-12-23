@@ -16,11 +16,8 @@ struct TitledPageViewIndicator: View {
     /// Number of pages to represent.
     let count: Int
 
-    /// Snapped index of the currently-active page.
-    let activeIndex: Int
-
-    /// Continuous progress (0…count-1). Used by `.bar` to scrub smoothly.
-    let progress: CGFloat
+    /// The active page, and the continuous position used by `.bar` to scrub smoothly.
+    let position: TitledPagePosition
 
     /// Display title of the current page, surfaced to VoiceOver.
     let currentTitle: String
@@ -31,35 +28,37 @@ struct TitledPageViewIndicator: View {
     /// Invoked by the AX-adjustable action with a signed step (+1 / -1).
     let onAdjustableStep: (Int) -> Void
 
-    /// Minimum hit-target diameter for indicator buttons, sourced from theme.
-    let minimumHitTarget: CGFloat
+    @Environment(\.designTheme) private var theme
 
     var body: some View {
-        Group {
+        // The reader takes the width it is offered, so an indicator for many pages cannot widen
+        // the paged view.
+        GeometryReader { proxy in
             switch style {
             case .dots:
                 TitledPageViewDotsIndicator(
                     resolved: resolved,
                     count: count,
-                    activeIndex: activeIndex,
-                    minimumHitTarget: minimumHitTarget,
+                    activeIndex: position.activeIndex,
+                    availableWidth: proxy.size.width,
                     onJump: onJump
                 )
             case .bar:
                 TitledPageViewBarIndicator(
                     resolved: resolved,
                     count: count,
-                    progress: progress,
-                    minimumHitTarget: minimumHitTarget
+                    position: position,
+                    availableWidth: proxy.size.width
                 )
             case .hidden:
                 EmptyView()
             }
         }
+        .frame(height: theme.controls.minimumHitTarget)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(Strings.Pagination.indicatorLabel))
         .accessibilityValue(
-            Text(Strings.Pagination.pageOfTotal(max(1, activeIndex + 1), max(1, count), currentTitle))
+            Text(Strings.Pagination.pageOfTotal(max(1, position.activeIndex + 1), max(1, count), currentTitle))
         )
         .accessibilityAdjustableAction { direction in
             switch direction {
@@ -76,20 +75,28 @@ struct TitledPageViewIndicator: View {
 /// A row of tappable dots, one per page, used by ``TitledPageViewIndicator``
 /// for ``PaginationIndicatorStyle/dots``.
 ///
-/// A dedicated `View` type — rather than an inline `@ViewBuilder` property —
-/// so SwiftUI can diff and update it independently of the bar variant.
+/// Dots move closer together as pages are added. Once they no longer fit, the row shows a window
+/// of dots around the active page and draws a smaller dot at each end that hides more pages.
 private struct TitledPageViewDotsIndicator: View {
     let resolved: ResolvedPaginationStyle
     let count: Int
     let activeIndex: Int
-    let minimumHitTarget: CGFloat
+    let availableWidth: CGFloat
     let onJump: (Int) -> Void
 
     @Environment(\.designTheme) private var theme
 
     var body: some View {
-        HStack(spacing: theme.spacing.halfUnit) {
-            ForEach(0..<count, id: \.self) { index in
+        let layout = TitledPageDotsLayout(
+            count: count,
+            activeIndex: activeIndex,
+            availableWidth: availableWidth,
+            minimumPitch: theme.spacing.threeUnits,
+            maximumPitch: theme.controls.minimumHitTarget + theme.spacing.halfUnit
+        )
+        HStack(spacing: 0) {
+            ForEach(layout.pages, id: \.self) { index in
+                let diameter = layout.hidesPages(beyond: index) ? theme.spacing.halfUnit : theme.spacing.oneUnit
                 Button {
                     onJump(index)
                 } label: {
@@ -99,12 +106,11 @@ private struct TitledPageViewDotsIndicator: View {
                                 ? resolved.indicatorActiveColor
                                 : resolved.indicatorInactiveColor
                         )
-                        .frame(width: theme.spacing.oneUnit, height: theme.spacing.oneUnit)
-                        .frame(width: minimumHitTarget, height: minimumHitTarget)
+                        .frame(width: diameter, height: diameter)
+                        .frame(width: layout.pitch, height: theme.controls.minimumHitTarget)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity)
@@ -115,91 +121,75 @@ private struct TitledPageViewDotsIndicator: View {
 
 /// A scrubbing progress bar used by ``TitledPageViewIndicator`` for
 /// ``PaginationIndicatorStyle/bar``.
-///
-/// A dedicated `View` type — rather than an inline `@ViewBuilder` property —
-/// so SwiftUI can diff and update it independently of the dots variant.
 private struct TitledPageViewBarIndicator: View {
     let resolved: ResolvedPaginationStyle
     let count: Int
-    let progress: CGFloat
-    let minimumHitTarget: CGFloat
+    let position: TitledPagePosition
+    let availableWidth: CGFloat
 
     @Environment(\.designTheme) private var theme
 
     var body: some View {
-        GeometryReader { proxy in
-            let totalWidth = proxy.size.width
-            let segmentWidth = count > 0 ? totalWidth / CGFloat(count) : totalWidth
-            let clamped = min(max(progress, 0), CGFloat(max(0, count - 1)))
-            let thumbX = clamped * segmentWidth
+        let thumbWidth = min(max(availableWidth / CGFloat(max(1, count)), theme.spacing.threeUnits), availableWidth)
+        ZStack(alignment: .leading) {
+            Capsule()
+                .fill(resolved.indicatorInactiveColor)
 
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(resolved.indicatorInactiveColor)
-                    .frame(height: theme.stroke.regular)
-
-                Capsule()
-                    .fill(resolved.indicatorActiveColor)
-                    .frame(width: max(segmentWidth, theme.spacing.threeUnits), height: theme.stroke.regular)
-                    .offset(x: thumbX)
-            }
-            .frame(height: minimumHitTarget, alignment: .center)
+            Capsule()
+                .fill(resolved.indicatorActiveColor)
+                .frame(width: thumbWidth)
+                .modifier(
+                    TitledPageBarThumbOffset(position: position, count: count, travel: availableWidth - thumbWidth)
+                )
         }
-        .frame(height: minimumHitTarget)
+        .frame(height: theme.stroke.regular)
+        .frame(height: theme.controls.minimumHitTarget)
+    }
+}
+
+/// Moves the bar's thumb with the scroll position without updating the rest of the indicator.
+private struct TitledPageBarThumbOffset: ViewModifier {
+    let position: TitledPagePosition
+    let count: Int
+    let travel: CGFloat
+
+    func body(content: Content) -> some View {
+        content.offset(
+            x: TitledPageViewMath.barThumbOffset(progress: position.progress, count: count, travel: travel))
     }
 }
 
 // MARK: - Previews
 
-@MainActor
-private func indicatorPreviewStyle(theme: any Theme) -> ResolvedPaginationStyle {
-    ResolvedPaginationStyle(
-        titleFont: theme.typography.title2,
-        titleColor: theme.colors.textPrimary,
-        adjacentTitleColor: theme.colors.textSecondary,
-        background: nil,
-        indicatorActiveColor: theme.colors.primary,
-        indicatorInactiveColor: theme.colors.disabled,
-        peekDirection: .bidirectional,
-        titleAlignment: .automatic,
-        peekWidth: theme.spacing.fiveUnits,
-        headerSpacing: theme.spacing.twoUnits,
-        titleGap: theme.spacing.twoUnits,
-        reduceMotionUsesCrossfade: true,
-        titleLeadingPadding: nil
-    )
-}
+private struct TitledPageIndicatorPreview: View {
+    let style: PaginationIndicatorStyle
+    let count: Int
+    @State private var activeIndex = 1
+    @State private var scroll = TitledPageScrollState()
+    @Environment(\.designTheme) private var theme
 
-#Preview("Dots") {
-    PreviewContent { theme in
+    var body: some View {
         TitledPageViewIndicator(
-            resolved: indicatorPreviewStyle(theme: theme),
-            style: .dots,
-            count: 4,
-            activeIndex: 1,
-            progress: 1,
+            resolved: TitledPageViewMath.resolveStyle(override: .default, theme: theme),
+            style: style,
+            count: count,
+            position: TitledPagePosition(scroll: scroll, activeIndex: activeIndex, isSnapped: true),
             currentTitle: "Spotlight: Health",
-            onJump: { _ in },
-            onAdjustableStep: { _ in },
-            minimumHitTarget: theme.controls.minimumHitTarget
+            onJump: { activeIndex = $0 },
+            onAdjustableStep: { activeIndex += $0 }
         )
         .padding(theme.spacing.twoUnits)
     }
 }
 
+#Preview("Dots") {
+    TitledPageIndicatorPreview(style: .dots, count: 4)
+}
+
+#Preview("Dots – more pages than fit") {
+    TitledPageIndicatorPreview(style: .dots, count: 40)
+}
+
 #Preview("Bar") {
-    PreviewContent { theme in
-        TitledPageViewIndicator(
-            resolved: indicatorPreviewStyle(theme: theme),
-            style: .bar,
-            count: 4,
-            activeIndex: 1,
-            progress: 1,
-            currentTitle: "Spotlight: Health",
-            onJump: { _ in },
-            onAdjustableStep: { _ in },
-            minimumHitTarget: theme.controls.minimumHitTarget
-        )
-        .padding(.horizontal, theme.spacing.twoUnits)
-    }
+    TitledPageIndicatorPreview(style: .bar, count: 4)
 }
