@@ -6,8 +6,8 @@ public enum TitledPageTitleAlignment: Sendable, Hashable, CaseIterable {
 
     /// Preserves the title layout implied by ``PaginationStyle/peekDirection``.
     ///
-    /// Use this mode when migrating existing code because it keeps the prior
-    /// bidirectional, unidirectional, or non-peeking title behavior.
+    /// On ``TitledPageView/titleAlignment(_:)`` it defers to the inherited
+    /// ``PaginationStyle/titleAlignment``.
     case automatic
 
     /// Aligns the active title to the leading edge and reveals part of the
@@ -18,7 +18,8 @@ public enum TitledPageTitleAlignment: Sendable, Hashable, CaseIterable {
     /// previous page title on the leading side.
     case trailing
 
-    /// Centers the title region on the active page and hides adjacent titles.
+    /// Centers the active title and reveals part of the previous and next page
+    /// titles on either side.
     case center
 
     /// Removes the default title strip entirely.

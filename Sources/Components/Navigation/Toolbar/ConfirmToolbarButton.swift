@@ -10,20 +10,17 @@ public struct ConfirmToolbarButton: ToolbarContent {
     private let accessibilityLabel: String
     private let isDisabled: Bool
     private let action: () -> Void
-    private(set) var accessibility: ControlAccessibility
+    private(set) var accessibility = ControlAccessibility()
 
     /// Creates a confirm toolbar button.
     /// - Parameters:
     ///   - systemImage: SF Symbol name for the button icon. Defaults to `"checkmark"`.
     ///   - accessibilityLabel: VoiceOver label describing the action.
-    ///   - accessibilityIdentifier: Optional identifier for UI automation. `nil` keeps the
-    ///     system default.
     ///   - isDisabled: Whether the button is disabled.
     ///   - action: Closure invoked on tap.
     public init(
         systemImage: String = "checkmark",
         accessibilityLabel: String,
-        accessibilityIdentifier: String? = nil,
         isDisabled: Bool = false,
         action: @escaping () -> Void
     ) {
@@ -31,7 +28,6 @@ public struct ConfirmToolbarButton: ToolbarContent {
         self.accessibilityLabel = accessibilityLabel
         self.isDisabled = isDisabled
         self.action = action
-        self.accessibility = ControlAccessibility(identifier: accessibilityIdentifier)
     }
 
     /// Returns a copy whose button carries `identifier` for UI automation; `nil` removes it.

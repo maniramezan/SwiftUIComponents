@@ -1,51 +1,15 @@
 import DesignSystem
+import OSLog
 import SwiftUI
-
-// MARK: - Body helpers
-
-extension CarouselRow {
-
-    /// The resolved inter-item spacing (and leading/trailing content margin).
-    var resolvedSpacing: CGFloat {
-        explicitSpacing ?? theme.spacing.twoUnits
-    }
-
-    /// The horizontal scroll view, width tracking, edge fade, and
-    /// accessibility scrolling.
-    ///
-    /// Delegates to ``CarouselRowScrollContent``, a dedicated `View` type
-    /// (rather than an inline `@ViewBuilder` property), so SwiftUI can track
-    /// and diff this subtree independently of the rest of `CarouselRow`.
-    var scrollBody: some View {
-        CarouselRowScrollContent(
-            items: items,
-            idKeyPath: idKeyPath,
-            sizing: sizing,
-            spacing: resolvedSpacing,
-            snapping: snapping,
-            rows: rows,
-            rowHeight: rowHeight,
-            content: content,
-            viewportWidth: $viewportWidth,
-            scrollTarget: $scrollTarget
-        )
-    }
-}
 
 // MARK: - Scroll content
 
-/// The horizontal scroll view, width tracking, edge fade, and
-/// accessibility scrolling for a ``CarouselRow``.
-///
-/// Extracted as its own `View` (instead of a computed property on
-/// `CarouselRow`) so SwiftUI can diff and update it independently — a plain
-/// `@ViewBuilder` property or method is always re-evaluated as part of its
-/// owning view's `body` and never gets its own identity in the render tree.
+/// The horizontal scroll view, width tracking, edge fade, and accessibility scrolling for a
+/// ``CarouselRow``.
 struct CarouselRowScrollContent<Data, ID, Content>: View
 where Data: RandomAccessCollection, ID: Hashable, Content: View {
 
-    let items: Data
-    let idKeyPath: KeyPath<Data.Element, ID>
+    let items: CarouselRowItems<Data, ID>
     let sizing: CarouselItemSizing
     let spacing: CGFloat
     let snapping: CarouselSnapping
@@ -53,18 +17,23 @@ where Data: RandomAccessCollection, ID: Hashable, Content: View {
     let rowHeight: CGFloat?
     let content: (Data.Element, Int) -> Content
 
-    @Binding var viewportWidth: CGFloat
     @Binding var scrollTarget: ID?
 
+    @State private var viewportWidth: CGFloat = 0
     @Environment(\.designTheme) private var theme
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    nonisolated private static var logger: Logger {
+        Logger(subsystem: "com.swiftuicomponents", category: "CarouselRow")
+    }
+
+    private var isMissingRowHeight: Bool { rows > 1 && rowHeight == nil }
 
     var body: some View {
         ScrollView(.horizontal) {
             CarouselRowLane(
                 items: items,
-                idKeyPath: idKeyPath,
                 rows: rows,
                 rowHeight: rowHeight,
                 spacing: spacing,
@@ -78,15 +47,9 @@ where Data: RandomAccessCollection, ID: Hashable, Content: View {
         .modifier(CarouselScrollSnappingModifier(snapping: snapping))
         .scrollPosition(id: $scrollTarget, anchor: .leading)
         .contentMargins(.horizontal, spacing, for: .scrollContent)
-        .background {
-            GeometryReader { geometryProxy in
-                Color.clear.preference(
-                    key: CarouselViewportWidthKey.self,
-                    value: geometryProxy.size.width
-                )
-            }
-        }
-        .onPreferenceChange(CarouselViewportWidthKey.self) { width in
+        .onGeometryChange(for: CGFloat.self) { geometry in
+            geometry.size.width
+        } action: { width in
             viewportWidth = width
         }
         .scrollEdgeFade()
@@ -94,23 +57,33 @@ where Data: RandomAccessCollection, ID: Hashable, Content: View {
         .accessibilityScrollAction { edge in
             stepScroll(edge: edge)
         }
-    }
-
-    /// Advances by visible columns from the native scroll target, including intrinsic-width items.
-    func stepScroll(edge: Edge) {
-        let direction = CarouselRowMath.accessibilityStep(for: edge, layoutDirection: layoutDirection)
-        let ids = items.map { $0[keyPath: idKeyPath] }
-        guard !ids.isEmpty else { return }
-        let current = scrollTarget.flatMap { ids.firstIndex(of: $0) } ?? 0
-        let target = CarouselRowMath.accessibilityTarget(
-            current: current, count: ids.count, rows: rowHeight == nil ? 1 : rows,
-            columns: CarouselRowMath.pageStride(sizing: sizing), direction: direction
-        )
-        withAnimation(theme.motion.animation(reducingMotion: reduceMotion)) {
-            scrollTarget = ids[target]
+        .onChange(of: isMissingRowHeight, initial: true) { _, isMissing in
+            guard isMissing else { return }
+            Self.logger.fault(
+                "CarouselRow needs a rowHeight when rows is \(rows, privacy: .public); showing one row."
+            )
         }
     }
 
+    /// Advances by visible columns from the native scroll target, including intrinsic-width items.
+    ///
+    /// Not `private` so tests can drive it directly rather than simulating a VoiceOver scroll.
+    func stepScroll(edge: Edge) {
+        guard !items.isEmpty else { return }
+        let current = scrollTarget.flatMap { target in
+            items.first { $0.id == target }?.position
+        }
+        let target = CarouselRowMath.accessibilityTarget(
+            current: current ?? 0,
+            count: items.count,
+            rows: rowHeight == nil ? 1 : rows,
+            columns: CarouselRowMath.pageStride(sizing: sizing),
+            direction: ScrollLayoutMath.accessibilityStep(for: edge, layoutDirection: layoutDirection)
+        )
+        withAnimation(theme.motion.animation(reducingMotion: reduceMotion)) {
+            scrollTarget = items[items.index(items.startIndex, offsetBy: target)].id
+        }
+    }
 }
 
 // MARK: - Scroll snapping
@@ -138,8 +111,7 @@ struct CarouselScrollSnappingModifier: ViewModifier {
 struct CarouselRowLane<Data, ID, ItemContent>: View
 where Data: RandomAccessCollection, ID: Hashable, ItemContent: View {
 
-    let items: Data
-    let idKeyPath: KeyPath<Data.Element, ID>
+    let items: CarouselRowItems<Data, ID>
     let rows: Int
     let rowHeight: CGFloat?
     let spacing: CGFloat
@@ -147,25 +119,8 @@ where Data: RandomAccessCollection, ID: Hashable, ItemContent: View {
     let viewportWidth: CGFloat
     let content: (Data.Element, Int) -> ItemContent
 
-    private var indexedItems: [CarouselRowIndexedItem<Data.Element, ID>] {
-        items.enumerated().map { position, element in
-            CarouselRowIndexedItem(
-                id: element[keyPath: idKeyPath],
-                element: element,
-                position: position
-            )
-        }
-    }
-
-    private var itemWidth: CGFloat? {
-        CarouselRowMath.itemWidth(
-            viewportWidth: viewportWidth,
-            sizing: sizing,
-            spacing: spacing
-        )
-    }
-
     var body: some View {
+        let itemWidth = CarouselRowMath.itemWidth(viewportWidth: viewportWidth, sizing: sizing, spacing: spacing)
         if rows > 1, let rowHeight {
             LazyHGrid(
                 rows: Array(
@@ -174,69 +129,47 @@ where Data: RandomAccessCollection, ID: Hashable, ItemContent: View {
                 ),
                 spacing: spacing
             ) {
-                ForEach(indexedItems) { item in
-                    CarouselRowItem(
-                        element: item.element,
-                        position: item.position,
-                        idKeyPath: idKeyPath,
-                        sizing: sizing,
-                        itemWidth: itemWidth,
-                        content: content
-                    )
+                ForEach(items) { item in
+                    CarouselRowItem(item: item, sizing: sizing, itemWidth: itemWidth, content: content)
                 }
             }
             .frame(height: rowHeight * CGFloat(rows) + spacing * CGFloat(rows - 1))
         } else {
             LazyHStack(spacing: spacing) {
-                ForEach(indexedItems) { item in
-                    CarouselRowItem(
-                        element: item.element,
-                        position: item.position,
-                        idKeyPath: idKeyPath,
-                        sizing: sizing,
-                        itemWidth: itemWidth,
-                        content: content
-                    )
+                ForEach(items) { item in
+                    CarouselRowItem(item: item, sizing: sizing, itemWidth: itemWidth, content: content)
                 }
             }
         }
     }
 }
 
-struct CarouselRowIndexedItem<Element, ID: Hashable>: Identifiable {
-    let id: ID
-    let element: Element
-    let position: Int
-}
-
 /// A single item, sized per ``CarouselItemSizing``. While the viewport is
 /// unmeasured, a peeking item falls back to a container-relative frame so it
 /// never collapses to zero width.
-struct CarouselRowItem<Element, ID: Hashable, ItemContent: View>: View {
+struct CarouselRowItem<Data: RandomAccessCollection, ID: Hashable, ItemContent: View>: View {
 
-    let element: Element
-    let position: Int
-    let idKeyPath: KeyPath<Element, ID>
+    let item: CarouselRowItems<Data, ID>.Element
     let sizing: CarouselItemSizing
     let itemWidth: CGFloat?
-    let content: (Element, Int) -> ItemContent
+    let content: (Data.Element, Int) -> ItemContent
 
     var body: some View {
         Group {
             switch sizing.kind {
             case .fitContent:
-                content(element, position)
+                content(item.element, item.position)
             case .fixedWidth:
-                content(element, position).frame(width: itemWidth ?? 0)
+                content(item.element, item.position).frame(width: itemWidth ?? 0)
             case .peek:
                 if let itemWidth {
-                    content(element, position).frame(width: itemWidth)
+                    content(item.element, item.position).frame(width: itemWidth)
                 } else {
-                    content(element, position).containerRelativeFrame(.horizontal)
+                    content(item.element, item.position).containerRelativeFrame(.horizontal)
                 }
             }
         }
-        .id(element[keyPath: idKeyPath])
+        .id(item.id)
     }
 }
 

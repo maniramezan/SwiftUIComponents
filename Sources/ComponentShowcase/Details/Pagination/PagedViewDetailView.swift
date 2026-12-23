@@ -11,20 +11,24 @@ struct PagedViewDetailView: View {
         let symbol: String
     }
 
-    private static let pages: [Page] = [
-        .init(id: 0, title: "Best of 2025", summary: "Editors' picks from across the year.", symbol: "sparkles"),
-        .init(
-            id: 1, title: "Spotlight: Health", summary: "Apps to help you move, eat, sleep, breathe.",
-            symbol: "heart.fill"),
-        .init(id: 2, title: "Travel Companions", summary: "Plan, book, and remember every trip.", symbol: "airplane"),
-        .init(
-            id: 3, title: "Quiet Tools", summary: "Beautifully focused single-purpose apps.", symbol: "moon.stars.fill"),
+    private static let samples: [(title: String, summary: String, symbol: String)] = [
+        ("Best of 2025", "Editors' picks from across the year.", "sparkles"),
+        ("Spotlight: Health", "Apps to help you move, eat, sleep, breathe.", "heart.fill"),
+        ("Travel Companions", "Plan, book, and remember every trip.", "airplane"),
+        ("Quiet Tools", "Beautifully focused single-purpose apps.", "moon.stars.fill"),
     ]
+
+    private static let pages: [Page] = (0..<40).map { index in
+        let sample = samples[index % samples.count]
+        let title = index < samples.count ? sample.title : "\(sample.title) \(index + 1)"
+        return Page(id: index, title: title, summary: sample.summary, symbol: sample.symbol)
+    }
 
     @State private var selection: Int = 0
     @State private var pageCount = 4
     @State private var reversed = false
-    @State private var customChrome = false
+    @State private var customTitle = false
+    @State private var customFooter = false
     @State private var peekWidth = 40.0
     @State private var titleGap = 16.0
     @State private var headerSpacing = 16.0
@@ -68,10 +72,11 @@ struct PagedViewDetailView: View {
                             PillChip(alignmentLabel(a), isSelected: titleAlignment == a) { titleAlignment = a }
                         }
                     }
-                    Stepper("Pages: \(pageCount)", value: $pageCount, in: 0...4)
-                    Stepper("Selected ID: \(selection)", value: $selection, in: 0...3)
+                    Stepper("Pages: \(pageCount)", value: $pageCount, in: 0...Self.pages.count)
+                    Stepper("Selected ID: \(selection)", value: $selection, in: 0...max(0, pageCount - 1))
                     Toggle("Reverse pages", isOn: $reversed)
-                    Toggle("Custom header and footer", isOn: $customChrome)
+                    Toggle("Custom title", isOn: $customTitle)
+                    Toggle("Custom footer", isOn: $customFooter)
                     Toggle("Large title font", isOn: $largeFont)
                     Toggle("Reduced-motion crossfade", isOn: $usesCrossfade)
                     LabeledContent("Peek width") { Slider(value: $peekWidth, in: 0...80) }
@@ -98,7 +103,7 @@ struct PagedViewDetailView: View {
                     pages: reversed
                         ? Array(Self.pages.prefix(pageCount).reversed()) : Array(Self.pages.prefix(pageCount)),
                     selection: $selection, titleAlignment: titleAlignment,
-                    indicatorStyle: indicatorStyle, customChrome: customChrome
+                    indicatorStyle: indicatorStyle, customTitle: customTitle, customFooter: customFooter
                 )
                 .designPaginationStyle(
                     .init(
@@ -202,28 +207,51 @@ private struct ShowcasePagedPreview: View {
     @Binding var selection: Int
     let titleAlignment: TitledPageTitleAlignment
     let indicatorStyle: PaginationIndicatorStyle
-    let customChrome: Bool
+    let customTitle: Bool
+    let customFooter: Bool
 
     var body: some View {
-        if customChrome {
-            TitledPageView(pages, selection: $selection, title: \.title) { context in
-                Text(context.currentTitle).designTextStyle(.headline)
-            } footerContent: { context in
-                HStack {
-                    Button("Previous") { context.selectPage(context.activeIndex - 1) }
-                    Text("\(context.activeIndex + 1) / \(context.pageCount)")
-                    Button("Next") { context.selectPage(context.activeIndex + 1) }
-                }
-            } content: {
-                PagedViewPageCard(page: $0)
-            }
-        } else {
-            TitledPageView(
-                pages, selection: $selection, title: \.title,
-                titleAlignment: titleAlignment, indicatorStyle: indicatorStyle
-            ) {
-                PagedViewPageCard(page: $0)
-            }
+        let pager = TitledPageView(pages, selection: $selection, title: \.title) { page in
+            PagedViewPageCard(page: page)
+        }
+        .titleAlignment(titleAlignment)
+        .indicatorStyle(indicatorStyle)
+
+        switch (customTitle, customFooter) {
+        case (false, false):
+            pager
+        case (true, false):
+            pager.titleContent { ShowcasePagedTitle(context: $0) }
+        case (false, true):
+            pager.footerContent { ShowcasePagedFooter(context: $0) }
+        case (true, true):
+            pager
+                .titleContent { ShowcasePagedTitle(context: $0) }
+                .footerContent { ShowcasePagedFooter(context: $0) }
+        }
+    }
+}
+
+private struct ShowcasePagedTitle: View {
+    let context: TitledPageViewContext<Int>
+
+    var body: some View {
+        Text(context.currentTitle)
+            .designTextStyle(.headline)
+    }
+}
+
+private struct ShowcasePagedFooter: View {
+    let context: TitledPageViewContext<Int>
+
+    var body: some View {
+        HStack {
+            Button("Previous") { context.selectPage(context.activeIndex - 1) }
+                .disabled(context.previousTitle == nil)
+            Text("\(context.activeIndex + 1) / \(context.pageCount)")
+                .monospacedDigit()
+            Button("Next") { context.selectPage(context.activeIndex + 1) }
+                .disabled(context.nextTitle == nil)
         }
     }
 }
