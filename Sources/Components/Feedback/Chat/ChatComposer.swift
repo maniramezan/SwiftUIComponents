@@ -17,6 +17,10 @@ import SwiftUI
 /// }
 /// ```
 ///
+/// `disabled(_:)` disables the field and both actions, except that an active recording can always
+/// be stopped. Use ``sendDisabled(_:)`` to keep the field editable while blocking sends, for
+/// example while a reply is streaming.
+///
 /// The composer never clears `text` itself; clear it in `onSend`. `prompt` is rendered verbatim,
 /// so pass an already-localized string. The field is always named "Message" for assistive
 /// technology, independent of `prompt`, which is only the visible placeholder. The button's
@@ -24,41 +28,39 @@ import SwiftUI
 public struct ChatComposer: View {
     @Binding private var text: String
     private let prompt: String
-    private let isEnabled: Bool
+    private(set) var isSendDisabled = false
     private let lineLimit: ClosedRange<Int>
     private let voiceInput: ChatComposerVoiceInput?
     private let onSend: () -> Void
     @Environment(\.designTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
 
     /// Creates a composer.
     /// - Parameters:
     ///   - text: The draft. Typed text and any live transcript you write both land here.
     ///   - prompt: Placeholder shown while the draft is empty. Defaults to the package's
     ///     localized "Message" string.
-    ///   - isEnabled: Whether sending and starting voice input are allowed, for example `false`
-    ///     while a reply is streaming. Stopping an active recording is always allowed.
     ///   - lineLimit: How many lines the field grows to before it scrolls.
     ///   - voiceInput: Voice-input state and actions, or `nil` for a text-only composer.
     ///   - onSend: Called when the user sends a non-blank draft with the button or Return.
     public init(
         text: Binding<String>,
         prompt: String = String(localized: Strings.ChatComposer.placeholder),
-        isEnabled: Bool = true,
         lineLimit: ClosedRange<Int> = 1...5,
         voiceInput: ChatComposerVoiceInput? = nil,
         onSend: @escaping () -> Void
     ) {
         self._text = text
         self.prompt = prompt
-        self.isEnabled = isEnabled
         self.lineLimit = lineLimit
         self.voiceInput = voiceInput
         self.onSend = onSend
     }
 
+    /// The field, followed by the send or voice button.
     public var body: some View {
         let action = ChatComposerAction.resolve(
-            text: text, voiceState: voiceInput?.state, isEnabled: isEnabled)
+            text: text, voiceState: voiceInput?.state, isEnabled: canSend)
         HStack(alignment: .bottom, spacing: theme.spacing.oneUnit) {
             ChatComposerField(
                 text: $text,
@@ -76,8 +78,23 @@ public struct ChatComposer: View {
         }
     }
 
+    /// Returns a copy that blocks sending and starting voice input while the field stays editable.
+    ///
+    /// Stopping an active recording is still allowed.
+    ///
+    /// - Parameter disabled: Whether to block sending. Defaults to `true`.
+    public func sendDisabled(_ disabled: Bool = true) -> Self {
+        var copy = self
+        copy.isSendDisabled = disabled
+        return copy
+    }
+
+    private var canSend: Bool {
+        isEnabled && !isSendDisabled
+    }
+
     private func submit() {
-        guard isEnabled, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard canSend, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return
         }
         onSend()
@@ -131,6 +148,7 @@ private struct ChatComposerActionButton: View {
         .buttonStyle(.plain)
         .disabled(!action.isTappable)
         .accessibilityLabel(Text(action.accessibilityLabel))
+        .modifier(AlwaysEnabledWhileStopping(isStopping: action.isStop))
     }
 
     private func perform() {
@@ -142,6 +160,17 @@ private struct ChatComposerActionButton: View {
         }
     }
 
+}
+
+/// Keeps the stop button usable inside a disabled composer, so a recording can always be ended.
+private struct AlwaysEnabledWhileStopping: ViewModifier {
+    let isStopping: Bool
+
+    func body(content: Content) -> some View {
+        content.transformEnvironment(\.isEnabled) { isEnabled in
+            if isStopping { isEnabled = true }
+        }
+    }
 }
 
 /// The glyph for a ``ChatComposerActionButton``.

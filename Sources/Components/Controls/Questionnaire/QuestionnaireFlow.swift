@@ -97,6 +97,14 @@ enum QuestionnaireFlow {
         return min(max(index, 0), count - 1)
     }
 
+    /// The page showing the question with identifier `id`. When that question is gone, or
+    /// none was chosen yet, the page at `lastIndex`, clamped into range.
+    nonisolated static func pageIndex(
+        of id: QuestionnaireQuestion.ID?, lastIndex: Int, in questions: [QuestionnaireQuestion]
+    ) -> Int {
+        questions.firstIndex { $0.id == id } ?? clampedIndex(lastIndex, count: questions.count)
+    }
+
     /// The page after `index`, or `nil` when `index` is the last page.
     nonisolated static func nextIndex(after index: Int, count: Int) -> Int? {
         let next = index + 1
