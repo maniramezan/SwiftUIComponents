@@ -76,6 +76,22 @@ Filter a numeric field with `numericInput(text:allowsDecimal:allowsNegative:)`; 
 
 ### Selection
 
+``SegmentedPicker`` takes its segments as views tagged with the value they select, like SwiftUI's
+`Picker`, and reads its style, sizing and overflow behavior from the environment; see
+<doc:Modifiers>. Its height follows `controlSize(_:)`. Conform to ``ThemeSegmentedPickerStyle`` to
+draw the control, the selection indicator and the segment labels yourself while the picker keeps
+layout, scrolling, selection and accessibility.
+
+- ``SegmentedPicker``
+- ``SegmentedPickerSizing``
+- ``SegmentedPickerOverflow``
+- ``SegmentBadge``
+- ``ThemeSegmentedPickerStyle``
+- ``AutomaticSegmentedPickerStyle``
+- ``ProminentSegmentedPickerStyle``
+- ``SegmentedPickerStyleConfiguration``
+- ``SegmentedPickerSegmentConfiguration``
+
 ``SelectionListView`` renders a ``SelectionNode`` tree of any depth: parents expand inline,
 search filters every level, and a parent summarizes the selected rows below it.
 
@@ -170,9 +186,6 @@ them. A swipe updates only the title and footer, never the page content.
 - ``PaginationPeekDirection``
 - ``PaginationStyle``
 - ``TitledPageSwipeHintConfig``
-- ``SegmentedPicker``
-- ``SegmentSizing``
-- ``SegmentDensity``
 
 ### Collections
 

@@ -57,6 +57,37 @@ Text("Offline")
   `controls.minimumHitTarget`. Pair with `designCapsuleSurface(...)` rather than
   hand-rolling chip backgrounds.
 
+## Segmented picker
+
+The first three configure every ``SegmentedPicker`` in the hierarchy below them, and the nearest
+modifier wins. The last two apply to a single segment inside a picker's content.
+
+- term `segmentedPickerStyle(_ style: some ThemeSegmentedPickerStyle)`:
+  Chooses the appearance: `.automatic` (the default, a soft tinted indicator), `.prominent` (the
+  selected segment filled with the primary color), or a custom ``ThemeSegmentedPickerStyle``.
+- term `segmentedPickerSizing(_ sizing: SegmentedPickerSizing)`:
+  Chooses how segments share width. `.intrinsic` (the default) makes the picker as wide as its
+  labels; `.equal` and `.proportional` fill the available width.
+- term `segmentedPickerOverflow(_ overflow: SegmentedPickerOverflow)`:
+  Chooses what happens when the segments do not fit. `.scroll` (the default) scrolls them with
+  fading edges and keeps the selection in view; `.truncate` shrinks them and truncates labels.
+- term `segmentBadge(_ badge: SegmentBadge?)`:
+  Shows a ``SegmentBadge`` after a segment's label: `.dot`, `.count(_:)` or `.text(_:)`. A count
+  above 99 is drawn as "99+" and still spoken in full; a count of zero shows nothing.
+- term `segmentDisabled(_ isDisabled: Bool = true)`:
+  Prevents one segment from being selected. Use SwiftUI's `disabled(_:)` on the picker to disable
+  all of it.
+
+```swift
+SegmentedPicker(selection: $folder) {
+    Text("Inbox").tag(Folder.inbox).segmentBadge(.count(unreadCount))
+    Text("Archive").tag(Folder.archive).segmentDisabled(isOffline)
+}
+.segmentedPickerStyle(.prominent)
+.segmentedPickerSizing(.equal)
+.controlSize(.small)
+```
+
 ## Numeric input
 
 - term `numericInput(text: Binding<String>, allowsDecimal: Bool = false, allowsNegative: Bool = false)`:
@@ -167,6 +198,10 @@ is `theme.spacing.sixUnits * 6`; automatic radius follows the shorter side of th
 ### Supporting types
 
 - ``TextRole``
+- ``SegmentedPickerSizing``
+- ``SegmentedPickerOverflow``
+- ``SegmentBadge``
+- ``ThemeSegmentedPickerStyle``
 - ``TypographySlot``
 - ``AdaptiveSurfaceShape``
 - ``PaginationStyle``

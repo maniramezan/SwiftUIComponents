@@ -60,6 +60,15 @@ enum Strings {
         )
     }
 
+    enum SegmentedPicker {
+        static let dotBadge = LocalizedStringResource(
+            "New",
+            bundle: .atURL(Bundle.module.bundleURL),
+            comment:
+                "Accessibility value of a segment in a segmented control that shows a dot badge, meaning the segment has new content."
+        )
+    }
+
     enum Toast {
         /// Accessibility label for a toast, prefixed with its role so VoiceOver
         /// users perceive the semantic nature that the color tint conveys visually.

@@ -1,4 +1,4 @@
-/// A value that can be displayed by ``MenuPicker`` and ``SegmentedPicker``.
+/// A value that can be displayed by ``MenuPicker``.
 ///
 /// Conform your own model or enum; the package deliberately ships no
 /// conformances for standard-library types.

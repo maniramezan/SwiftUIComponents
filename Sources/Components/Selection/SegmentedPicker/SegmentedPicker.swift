@@ -1,490 +1,118 @@
 import DesignSystem
-import OSLog
 import SwiftUI
 
-/// A horizontally laid-out, single-selection picker that renders each segment
-/// using a caller-supplied view builder.
+/// A horizontal control that selects one value from a row of segments.
 ///
-/// The picker sizes itself to fit its segments when there is room and falls
-/// back to a horizontally scrolling row when the segments overflow. In the
-/// scrolling layout, segments fade out at an edge while more segments are
-/// clipped beyond it; the fade disappears once the scroll reaches that end.
-/// Selecting a segment auto-scrolls it into the center of the visible area.
-///
-/// ### Badging
-/// Pass a `badge` closure to overlay a small indicator on individual segments.
-/// Return a non-empty string for a labeled badge, an empty string (`""`) for a
-/// plain dot, or `nil` for no badge:
+/// Declare the segments as views and give each one the value it selects with `tag(_:)`, as with
+/// SwiftUI's `Picker`. Any view can be a label:
 ///
 /// ```swift
-/// SegmentedPicker(items: Filter.allCases, selection: $filter) { item in
-///     // count badge on one segment
-///     item == .inbox ? "3" : nil
-/// }
+/// @State private var filter = Filter.all
 ///
-/// SegmentedPicker(items: Filter.allCases, selection: $filter) { item in
-///     // dot badge, no label
-///     hasUpdates(item) ? "" : nil
+/// SegmentedPicker(selection: $filter) {
+///     Text("All").tag(Filter.all)
+///     Label("Recent", systemImage: "clock").tag(Filter.recent)
+///     ForEach(categories) { category in
+///         Text(category.title).tag(Filter.category(category.id))
+///     }
 /// }
 /// ```
 ///
-/// ### Basic usage
+/// A `ForEach` tags each of its views with the element's identity, so an explicit tag is needed
+/// only where that identity is not the value to select.
+///
+/// ### Selection
+/// The segment whose tag equals `selection` is selected. When no tag matches, no segment is
+/// selected and the picker logs a fault. To start with nothing selected on purpose, bind an
+/// optional value; `nil` then matches no segment and is not reported. Tapping the selected
+/// segment writes nothing, and scrolling never changes the selection.
+///
+/// ### Configuration
+/// The picker reads its configuration from the environment, so a modifier on a container
+/// applies to every picker inside it and the nearest modifier wins:
+///
 /// ```swift
-/// enum Filter: String, CaseIterable, MenuPickerItem {
-///     case all, recent, favorites, archived
-///     var id: String { rawValue }
-///     var title: String { rawValue.capitalized }
+/// SegmentedPicker(selection: $folder) {
+///     Text("Inbox").tag(Folder.inbox).segmentBadge(.count(unreadCount))
+///     Text("Archive").tag(Folder.archive).segmentDisabled(isOffline)
 /// }
-///
-/// @State private var filter: Filter = .all
-///
-/// SegmentedPicker(items: Filter.allCases, selection: $filter)
+/// .segmentedPickerStyle(.prominent)
+/// .segmentedPickerSizing(.equal)
+/// .segmentedPickerOverflow(.truncate)
+/// .controlSize(.small)
 /// ```
-public struct SegmentedPicker<Item: MenuPickerItem, Label: View>: View {
+///
+/// - `segmentedPickerStyle(_:)` chooses a ``ThemeSegmentedPickerStyle``: `.automatic` or
+///   `.prominent`, or your own.
+/// - `segmentedPickerSizing(_:)` chooses a ``SegmentedPickerSizing``. The default, `.intrinsic`,
+///   makes the picker as wide as its labels.
+/// - `segmentedPickerOverflow(_:)` chooses a ``SegmentedPickerOverflow``. The default, `.scroll`,
+///   scrolls segments that do not fit and fades the clipped ends.
+/// - `controlSize(_:)` selects the height and insets from `theme.controls`. A compact picker draws
+///   shorter while each segment still asks for a touch area `theme.controls.minimumHitTarget`
+///   tall; a scrolling picker limits touches to its own bounds.
+/// - `segmentBadge(_:)` and `segmentDisabled(_:)` apply to a single segment. `disabled(_:)` on the
+///   picker disables all of them.
+///
+/// ### Accessibility
+/// Each segment is a button that VoiceOver reads with its own label, its badge as the value, and
+/// the selected trait. Give an image-only label an `accessibilityLabel(_:)`, and give the picker
+/// one to name the group. With keyboard focus on a segment, the arrow keys move the selection
+/// to the next segment that can be selected. Under Reduce Motion the indicator fades between
+/// segments instead of sliding.
+public struct SegmentedPicker<SelectionValue: Hashable, Content: View>: View {
+    @Binding private var selection: SelectionValue
+    private let content: Content
 
-    // MARK: - Stored properties
-
-    private let items: [Item]
-    @Binding private var selection: Item
-    private let badge: ((Item) -> String?)?
-    private let label: (Item, Bool) -> Label
-    private let sizing: SegmentSizing
-    private let density: SegmentDensity
-
-    nonisolated private static var logger: Logger {
-        Logger(subsystem: "com.swiftuicomponents", category: "SegmentedPicker")
-    }
-
-    // MARK: - Initializers
-
-    /// Creates a segmented picker with a custom label for each segment.
+    /// Creates a segmented picker.
     ///
     /// - Parameters:
-    ///   - items: The selectable items. Should be non-empty and contain
-    ///     `selection`; otherwise the picker logs a fault and renders with no
-    ///     active segment.
-    ///   - selection: Two-way binding to the currently selected item.
-    ///   - sizing: Controls how segments are sized along the horizontal axis.
-    ///     See ``SegmentSizing`` for available options. Defaults to `.fit`.
-    ///   - density: Controls the vertical height of the segments. See
-    ///     ``SegmentDensity``. Defaults to `.regular`.
-    ///   - badge: Optional closure returning a badge string for an item.
-    ///     Return a non-empty string for a labeled badge, `""` for a dot
-    ///     indicator, or `nil` for no badge.
-    ///   - label: A view builder invoked for every item. Receives the item and
-    ///     a `Bool` indicating whether it is the active selection so the caller
-    ///     may render an emphasized state if desired. The picker already flips
-    ///     the foreground style and fades a primary-colored capsule behind the
-    ///     active segment, so most callers should return the same label
-    ///     regardless of the selected flag.
-    public init(
-        items: some RandomAccessCollection<Item>,
-        selection: Binding<Item>,
-        sizing: SegmentSizing = .fit,
-        density: SegmentDensity = .regular,
-        badge: ((Item) -> String?)? = nil,
-        @ViewBuilder label: @escaping (Item, Bool) -> Label
-    ) {
-        let items = Array(items)
-        if items.isEmpty {
-            Self.logger.fault("SegmentedPicker received no items; rendering an empty row.")
-        } else if !items.contains(where: { $0.id == selection.wrappedValue.id }) {
-            Self.logger.fault(
-                "SegmentedPicker selection is not among its \(items.count, privacy: .public) items; no segment is active."
+    ///   - selection: The selected value. Bind an optional value to allow no selection.
+    ///   - content: The segments, each tagged with the value it selects. A segment without a tag
+    ///     of the selection's type is shown disabled and logged as a fault.
+    public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) {
+        self._selection = selection
+        self.content = content()
+    }
+
+    public var body: some View {
+        Group(subviews: content) { subviews in
+            SegmentedPickerStyleResolver(
+                selection: $selection,
+                segments: subviews.map { SegmentedPickerSegment<SelectionValue>($0) }
             )
         }
-        self.items = items
-        self._selection = selection
-        self.sizing = sizing
-        self.density = density
-        self.badge = badge
-        self.label = label
-    }
-
-    // MARK: - Body
-
-    /// The SwiftUI body for the segmented picker.
-    public var body: some View {
-        ViewThatFits(in: .horizontal) {
-            SegmentedPickerCompactRow(
-                items: items, selection: $selection, badge: badge, label: label, sizing: sizing, density: density)
-            SegmentedPickerScrollingRow(
-                items: items, selection: $selection, badge: badge, label: label, sizing: sizing, density: density)
-        }
-    }
-}
-
-// MARK: - Convenience text initializer
-
-public extension SegmentedPicker where Label == Text {
-    /// Creates a segmented picker that displays each item's ``MenuPickerItem/title``
-    /// using the theme's `control` font. The title is rendered semibold when
-    /// the segment is active.
-    ///
-    /// - Parameters:
-    ///   - items: The selectable items. Should be non-empty and contain
-    ///     `selection`; otherwise the picker logs a fault and renders with no
-    ///     active segment.
-    ///   - selection: Two-way binding to the currently selected item.
-    ///   - sizing: Controls how segments are sized along the horizontal axis.
-    ///     See ``SegmentSizing`` for available options. Defaults to `.fit`.
-    ///   - density: Controls the vertical height of the segments. See
-    ///     ``SegmentDensity``. Defaults to `.regular`.
-    ///   - badge: Optional closure returning a badge string for an item.
-    ///     Return a non-empty string for a labeled badge, `""` for a dot
-    ///     indicator, or `nil` for no badge.
-    init(
-        items: some RandomAccessCollection<Item>,
-        selection: Binding<Item>,
-        sizing: SegmentSizing = .fit,
-        density: SegmentDensity = .regular,
-        badge: ((Item) -> String?)? = nil
-    ) {
-        self.init(
-            items: items,
-            selection: selection,
-            sizing: sizing,
-            density: density,
-            badge: badge
-        ) { item, isActive in
-            Text(item.title)
-                .fontWeight(isActive ? .semibold : .regular)
-        }
-    }
-}
-
-// MARK: - Layout branches
-
-/// The non-scrolling layout used when all segments fit the available width:
-/// the shared row over a themed capsule background and trough border.
-///
-/// A dedicated `View` type — rather than an inline `@ViewBuilder` property —
-/// so SwiftUI can diff and update it independently of the scrolling variant.
-private struct SegmentedPickerCompactRow<Item: MenuPickerItem, Label: View>: View {
-    let items: [Item]
-    @Binding var selection: Item
-    let badge: ((Item) -> String?)?
-    let label: (Item, Bool) -> Label
-    let sizing: SegmentSizing
-    let density: SegmentDensity
-
-    @Environment(\.designTheme) private var theme
-
-    var body: some View {
-        SegmentedPickerRow(
-            items: items,
-            selection: $selection,
-            badge: badge,
-            label: label,
-            sizing: sizing,
-            density: density
-        )
-        .background(theme.colors.controlTrack, in: Capsule(style: .continuous))
-        .overlay { SegmentedPickerTroughBorder() }
-    }
-}
-
-/// The horizontally-scrolling layout used when segments overflow the
-/// available width: the shared row inside a `ScrollView`, with edge fades,
-/// auto-scroll-to-selection, and accessibility scrolling.
-///
-/// A dedicated `View` type — rather than an inline `@ViewBuilder` property —
-/// so SwiftUI can diff and update it independently of the compact variant.
-struct SegmentedPickerScrollingRow<Item: MenuPickerItem, Label: View>: View {
-    let items: [Item]
-    @Binding var selection: Item
-    let badge: ((Item) -> String?)?
-    let label: (Item, Bool) -> Label
-    let sizing: SegmentSizing
-    let density: SegmentDensity
-
-    @Environment(\.designTheme) private var theme
-    @Environment(\.layoutDirection) private var layoutDirection
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal) {
-                SegmentedPickerRow(
-                    items: items,
-                    selection: $selection,
-                    badge: badge,
-                    label: label,
-                    sizing: sizing,
-                    density: density
-                )
-                .scrollTargetLayout()
-            }
-            .scrollIndicators(.hidden)
-            .scrollEdgeFade()
-            .background(theme.colors.controlTrack, in: Capsule(style: .continuous))
-            .overlay { SegmentedPickerTroughBorder() }
-            .clipShape(Capsule(style: .continuous))
-            .accessibilityElement(children: .contain)
-            .accessibilityScrollAction { edge in
-                step(by: SegmentedPicker<Item, Label>.accessibilityStep(for: edge, layoutDirection: layoutDirection))
-            }
-            .onChange(of: selection) { _, newValue in
-                scrollTo(newValue, proxy: proxy)
-            }
-            .task {
-                await Task.yield()
-                scrollTo(selection, proxy: proxy)
-            }
-        }
-    }
-
-    private var activeAnimation: Animation {
-        theme.motion.animation(reducingMotion: reduceMotion)
-    }
-
-    /// Scrolls the picker to the given item, positioning it near the trailing
-    /// edge so subsequent segments remain partially visible off-screen.
-    /// The last item is centered instead since nothing follows it.
-    private func scrollTo(_ item: Item, proxy: ScrollViewProxy) {
-        let isLast = item.id == items.last?.id
-        let anchor: UnitPoint = isLast ? .center : .init(x: 0.75, y: 0.5)
-        withAnimation(activeAnimation) {
-            proxy.scrollTo(item.id, anchor: anchor)
-        }
-    }
-
-    /// Not `private` so tests can drive it directly without simulating a
-    /// real VoiceOver accessibility scroll gesture.
-    func step(by delta: Int) {
-        guard delta != 0,
-            let currentIndex = items.firstIndex(where: { $0.id == selection.id })
-        else { return }
-        let target = max(0, min(items.count - 1, currentIndex + delta))
-        guard target != currentIndex else { return }
-        withAnimation(activeAnimation) {
-            selection = items[target]
-        }
-    }
-}
-
-/// The shared row of segment buttons, used by both the compact and scrolling
-/// layouts.
-private struct SegmentedPickerRow<Item: MenuPickerItem, Label: View>: View {
-    let items: [Item]
-    @Binding var selection: Item
-    let badge: ((Item) -> String?)?
-    let label: (Item, Bool) -> Label
-    let sizing: SegmentSizing
-    let density: SegmentDensity
-
-    @Environment(\.designTheme) private var theme
-
-    var body: some View {
-        // `AnyLayout` keeps the segments' identity stable if `sizing` changes at runtime.
-        let layout =
-            sizing == .fillProportionally
-            ? AnyLayout(ProportionalHStackLayout(spacing: theme.spacing.halfUnit))
-            : AnyLayout(HStackLayout(spacing: theme.spacing.halfUnit))
-        layout {
-            ForEach(items) { item in
-                SegmentedPickerSegment(
-                    item: item,
-                    selection: $selection,
-                    badge: badge,
-                    label: label,
-                    sizing: sizing,
-                    density: density
-                )
-            }
-        }
-        .padding(theme.spacing.halfUnit)
-    }
-}
-
-/// The capsule stroke drawn around both the compact and scrolling layouts.
-private struct SegmentedPickerTroughBorder: View {
-    @Environment(\.designTheme) private var theme
-
-    var body: some View {
-        Capsule(style: .continuous)
-            .strokeBorder(theme.colors.border, lineWidth: theme.stroke.hairline)
-    }
-}
-
-/// A single tappable segment, with its active-state capsule background and
-/// optional badge overlay.
-private struct SegmentedPickerSegment<Item: MenuPickerItem, Label: View>: View {
-    let item: Item
-    @Binding var selection: Item
-    let badge: ((Item) -> String?)?
-    let label: (Item, Bool) -> Label
-    let sizing: SegmentSizing
-    let density: SegmentDensity
-
-    @Environment(\.designTheme) private var theme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var isActive: Bool { item.id == selection.id }
-
-    private var activeAnimation: Animation {
-        theme.motion.animation(reducingMotion: reduceMotion)
-    }
-
-    var body: some View {
-        Button {
-            withAnimation(activeAnimation) {
-                selection = item
-            }
-        } label: {
-            label(item, isActive)
-                .font(theme.typography.control)
-                .lineLimit(1)
-                .fixedSize(horizontal: sizing == .fit, vertical: false)
-                // Both fill modes let a segment take the width it is offered: an `HStack`
-                // shares the space equally, `ProportionalHStackLayout` hands out scaled widths.
-                .frame(maxWidth: sizing == .fit ? nil : .infinity)
-                .padding(.horizontal, theme.spacing.oneAndHalfUnits)
-                .padding(.vertical, density == .compact ? theme.spacing.halfUnit : theme.spacing.oneUnit)
-                .overlay(alignment: .topTrailing) {
-                    SegmentedPickerBadge(text: badge?(item))
-                        .padding([.top, .trailing], theme.spacing.halfUnit)
-                }
-                .frame(minHeight: density == .compact ? theme.spacing.fourUnits : theme.controls.minimumHitTarget)
-                .foregroundStyle(isActive ? theme.colors.onPrimary : theme.colors.textPrimary)
-                .background {
-                    Capsule(style: .continuous)
-                        .fill(theme.colors.primary)
-                        .opacity(isActive ? 1 : 0)
-                }
-                .animation(activeAnimation, value: isActive)
-                .contentShape(Capsule(style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .id(item.id)
-        .accessibilityAddTraits(isActive ? [.isSelected] : [])
-        .accessibilityLabel(accessibilityLabel)
-    }
-
-    /// Accessibility label that appends the badge value when present so
-    /// VoiceOver reads e.g. "Inbox, 3" instead of just "Inbox".
-    private var accessibilityLabel: Text {
-        guard let text = badge?(item), !text.isEmpty else {
-            return Text(item.title)
-        }
-        return Text("\(item.title), \(text)")
-    }
-}
-
-/// Badge shown at the top-trailing corner of a segment: a labeled capsule
-/// for non-empty text, a plain dot for empty text, or nothing for `nil`.
-private struct SegmentedPickerBadge: View {
-    let text: String?
-
-    @Environment(\.designTheme) private var theme
-
-    var body: some View {
-        if let text {
-            if text.isEmpty {
-                Circle()
-                    .fill(theme.colors.error)
-                    .frame(width: theme.spacing.oneUnit, height: theme.spacing.oneUnit)
-            } else {
-                Text(text)
-                    .font(theme.typography.badge)
-                    .foregroundStyle(theme.colors.onError)
-                    .padding(.horizontal, theme.spacing.halfUnit)
-                    .padding(.vertical, theme.spacing.halfUnit / 2)
-                    .background(theme.colors.error, in: Capsule(style: .continuous))
-                    .fixedSize()
-            }
-        }
-    }
-}
-
-// MARK: - Pure helpers
-
-/// Pure geometry/accessibility math shared by ``SegmentedPicker``'s scrolling
-/// layout. Kept in a non-generic namespace so decorative subviews can call it
-/// without needing to know `SegmentedPicker`'s `Item`/`Label` generic
-/// parameters.
-enum SegmentedPickerMath {
-
-    /// Converts an accessibility scroll edge into a logical selection delta.
-    /// Leading/trailing edges flip in right-to-left layouts so VoiceOver users
-    /// always advance forward through the items.
-    ///
-    /// Delegates to the shared ``ScrollLayoutMath``.
-    static func accessibilityStep(
-        for edge: Edge,
-        layoutDirection: LayoutDirection
-    ) -> Int {
-        ScrollLayoutMath.accessibilityStep(for: edge, layoutDirection: layoutDirection)
-    }
-}
-
-extension SegmentedPicker {
-
-    /// See ``SegmentedPickerMath/accessibilityStep(for:layoutDirection:)``.
-    nonisolated static func accessibilityStep(
-        for edge: Edge,
-        layoutDirection: LayoutDirection
-    ) -> Int {
-        SegmentedPickerMath.accessibilityStep(for: edge, layoutDirection: layoutDirection)
     }
 }
 
 // MARK: - Preview
 
-/// Numbered sample segment for previews.
-private struct PreviewSegment: MenuPickerItem {
-    let id: Int
-    var title: String { id.isMultiple(of: 3) ? "Segment \(id)" : "Item \(id)" }
-
-    static func range(_ range: ClosedRange<Int>) -> [PreviewSegment] {
-        range.map { PreviewSegment(id: $0) }
-    }
-}
-
 #Preview("Segmented Picker") {
-    @Previewable @State var compactSelection = PreviewSegment(id: 2)
-    @Previewable @State var overflowSelection = PreviewSegment(id: 5)
-    @Previewable @State var fullWidthSelection = PreviewSegment(id: 2)
-    @Previewable @State var proportionalSelection = PreviewSegment(id: 1)
+    @Previewable @State var selection = 2
+    @Previewable @State var optionalSelection: Int?
 
     PreviewContent { theme in
         VStack(alignment: .leading, spacing: theme.spacing.threeUnits) {
-            Text("Fits in the row")
-                .designTextStyle(.headline)
-            SegmentedPicker(items: PreviewSegment.range(1...4), selection: $compactSelection)
-
-            Text("Fill equally")
-                .designTextStyle(.headline)
-            SegmentedPicker(items: PreviewSegment.range(1...4), selection: $fullWidthSelection, sizing: .fillEqually)
-
-            Text("Fill proportionally")
-                .designTextStyle(.headline)
-            SegmentedPicker(
-                items: PreviewSegment.range(1...4),
-                selection: $proportionalSelection,
-                sizing: .fillProportionally
-            )
-
-            Text("Scrolls horizontally")
-                .designTextStyle(.headline)
-            SegmentedPicker(items: PreviewSegment.range(1...12), selection: $overflowSelection)
-        }
-        .padding(theme.spacing.twoUnits)
-    }
-}
-
-#Preview("Segmented Picker — Badges") {
-    @Previewable @State var selection = PreviewSegment(id: 1)
-
-    let badgeCounts: [Int: String] = [2: "3", 4: "", 5: "99+"]
-
-    PreviewContent { theme in
-        VStack(alignment: .leading, spacing: theme.spacing.threeUnits) {
-            Text("Count badge, dot badge, no badge")
-                .designTextStyle(.headline)
-            SegmentedPicker(items: PreviewSegment.range(1...6), selection: $selection) { item in
-                badgeCounts[item.id]
+            SegmentedPicker(selection: $selection) {
+                ForEach(1...4, id: \.self) { index in
+                    Text("Item \(index)").tag(index)
+                }
             }
+
+            SegmentedPicker(selection: $selection) {
+                Text("Item 1").tag(1).segmentBadge(.count(128))
+                Text("Item 2").tag(2).segmentBadge(.dot)
+                Text("Item 3").tag(3).segmentDisabled()
+            }
+            .segmentedPickerStyle(.prominent)
+            .segmentedPickerSizing(.equal)
+
+            SegmentedPicker(selection: $optionalSelection) {
+                ForEach(1...12, id: \.self) { index in
+                    Text("Segment \(index)").tag(index)
+                }
+            }
+            .controlSize(.small)
         }
         .padding(theme.spacing.twoUnits)
     }
