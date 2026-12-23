@@ -20,10 +20,8 @@ A platform-agnostic design token layer providing spacing, radius, stroke, contro
 
 ### Typography
 
-Custom ``Typography`` conformers supply the native `controlUIFont` on UIKit or `controlNSFont`
-on AppKit in addition to SwiftUI fonts. These requirements dispatch through the theme protocol.
-``DefaultTypography`` uses its configured family for native picker triggers as well as SwiftUI text.
-
+Custom ``Typography`` conformers supply SwiftUI fonts only. Pickers draw their labels in
+``Typography/control``, and ``DefaultTypography`` applies its configured family to every slot.
 
 - ``Typography``
 - ``DefaultTypography``

@@ -2,44 +2,35 @@ import DesignSystem
 import OSLog
 import SwiftUI
 
-#if canImport(UIKit)
-    import UIKit
-#elseif canImport(AppKit)
-    import AppKit
-#endif
-
-/// A lightweight dropdown-like picker that keeps the trigger width in sync with the widest option and
-/// works consistently across iOS, macOS, and Mac Catalyst.
+/// A dropdown picker whose trigger is as wide as its widest option, so it keeps the same width
+/// whichever option is selected.
+///
+/// The selection is the value that `id` reads from an item, and `title` is what the picker shows
+/// for it. Items need no protocol conformance.
 ///
 /// ```swift
-/// enum Flavor: String, CaseIterable, MenuPickerItem {
+/// enum Flavor: String, CaseIterable {
 ///     case vanilla, chocolate, strawberry
-///     var id: String { rawValue }
 ///     var title: String { rawValue.capitalized }
 /// }
 ///
 /// @State private var flavor: Flavor = .vanilla
 ///
-/// MenuPicker(items: Flavor.allCases, currentValue: $flavor)
+/// MenuPicker(items: Flavor.allCases, id: \.self, selection: $flavor, title: \.title)
 /// ```
 ///
 /// Request a consistent presentation even when the item count changes:
 ///
 /// ```swift
-/// MenuPicker(items: Flavor.allCases, currentValue: $flavor, preferredStyle: .wheel)
-/// MenuPicker(items: Flavor.allCases, currentValue: $flavor, preferredStyle: .menu)
+/// MenuPicker(items: years, id: \.number, selection: $year, title: \.name, preferredStyle: .menu)
+/// MenuPicker(items: years, id: \.number, selection: $year, title: \.name, preferredStyle: .wheel)
 /// ```
 ///
-/// `.wheel` presents a wheel sheet on iOS and Mac Catalyst. On macOS it uses the native dropdown.
-public struct MenuPicker<Item: MenuPickerItem>: View {
-
-    // MARK: - Styling Constants
-
-    nonisolated private static var longListThreshold: Int { 30 }
-
-    nonisolated private static var logger: Logger {
-        Logger(subsystem: "com.swiftuicomponents", category: "MenuPicker")
-    }
+/// `.wheel` presents a wheel sheet on iOS and Mac Catalyst. On macOS it uses the dropdown.
+///
+/// The trigger uses `theme.typography.control`, so it follows the theme's font family and
+/// Dynamic Type. On macOS it draws a filled field with up and down chevrons.
+public struct MenuPicker<SelectionValue: Hashable>: View {
 
     /// Controls which presentation `MenuPicker` uses on iOS.
     public enum PresentationStyle: CaseIterable, Hashable, Sendable {
@@ -52,180 +43,111 @@ public struct MenuPicker<Item: MenuPickerItem>: View {
         /// presentation once its list happens to cross the automatic threshold.
         case menu
         /// Always uses a compact wheel sheet on iOS and Mac Catalyst, regardless of item count.
-        /// macOS retains its native dropdown because wheel pickers are unavailable there.
+        /// macOS retains its dropdown because wheel pickers are unavailable there.
         case wheel
     }
 
-    // MARK: - Items
+    /// A caller mistake that the picker reports and works around.
+    enum InputProblem: Hashable {
+        case noItems
+        case duplicateIDs
+        case selectionNotInItems
+    }
 
-    private let items: [Item]
-    private let labels: [String]
+    nonisolated private static var longListThreshold: Int { 30 }
+
+    nonisolated private static var logger: Logger {
+        Logger(subsystem: "com.swiftuicomponents", category: "MenuPicker")
+    }
+
+    private let options: [MenuPickerOption<SelectionValue>]
+    private let itemCount: Int
     private let preferredStyle: PresentationStyle
-
-    // MARK: - Selection State
-
-    @Binding private var currentValue: Item
-    @State private var measuredWidth: CGFloat = 0
-    @State private var isListPresented = false
-    @Environment(\.designTheme) private var theme
-    /// Read so a Dynamic Type change re-evaluates `body` and re-measures the
-    /// trigger against the rescaled control font.
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    // MARK: - Callbacks
-
     private let onWidthChange: ((CGFloat) -> Void)?
 
-    /// Initializes a `MenuPicker`.
+    @Binding private var selection: SelectionValue
+
+    /// Creates a dropdown picker over `items`.
+    ///
     /// - Parameters:
-    ///   - items: The items to display. Should be non-empty and contain `currentValue`; otherwise the
-    ///     picker logs a fault and still shows `currentValue` as its title, with no option checked.
-    ///   - currentValue: The currently selected item. Should exist in `items`.
+    ///   - items: The items to offer, in display order. Should be non-empty. An empty collection
+    ///     logs a fault and leaves the menu empty.
+    ///   - id: The key path to each item's unique, stable selection value. An item that repeats an
+    ///     earlier value is left out and logged as a fault.
+    ///   - selection: The selected value. If no item has it, the trigger is blank, no option is
+    ///     checked and a fault is logged.
+    ///   - title: The key path to each item's already localized display title. Titles may repeat.
     ///   - preferredStyle: Which iOS presentation to use. Defaults to `.automatic`.
-    ///   - onWidthChange: Optional callback that receives the measured width so parents can react (e.g., switch layouts).
-    public init(
-        items: some RandomAccessCollection<Item>,
-        currentValue: Binding<Item>,
+    ///   - onWidthChange: Optional callback that receives the trigger width when it is first laid
+    ///     out and whenever it changes, so parents can react (e.g., switch layouts).
+    public init<Data: RandomAccessCollection>(
+        items: Data,
+        id: KeyPath<Data.Element, SelectionValue>,
+        selection: Binding<SelectionValue>,
+        title: KeyPath<Data.Element, String>,
         preferredStyle: PresentationStyle = .automatic,
         onWidthChange: ((CGFloat) -> Void)? = nil
     ) {
-        let items = Array(items)
-        if items.isEmpty {
-            Self.logger.fault("MenuPicker received no items; showing currentValue with an empty menu.")
-        } else if !items.contains(where: { $0.id == currentValue.wrappedValue.id }) {
-            Self.logger.fault(
-                "MenuPicker currentValue is not among its \(items.count, privacy: .public) items; no option is checked."
-            )
-        }
-        self.items = items
-        self._currentValue = currentValue
-        // Include the current value so the trigger never clips it, even when it is missing from `items`.
-        self.labels = (items + [currentValue.wrappedValue]).map(\.title)
+        self.options = MenuPickerOption.unique(items, id: id, title: title)
+        self.itemCount = items.count
+        self._selection = selection
         self.preferredStyle = preferredStyle
         self.onWidthChange = onWidthChange
     }
 
     /// The SwiftUI body for the menu picker.
     public var body: some View {
-        #if canImport(UIKit)
-            // Measured on every evaluation (a single string measurement) rather than cached, so a
-            // change to `items`, the theme's control font, or Dynamic Type re-sizes the trigger.
-            let requiredWidth = measureWidth(for: theme.typography.controlUIFont)
-            Group {
-                if Self.usesWheelSheet(for: preferredStyle, itemCount: items.count) {
-                    WheelMenuPicker(
-                        items: items,
-                        currentValue: $currentValue,
-                        title: currentValue.title,
-                        width: requiredWidth,
-                        horizontalPadding: theme.spacing.oneAndHalfUnits,
-                        verticalPadding: theme.spacing.oneUnit,
-                        minimumHitTarget: theme.controls.minimumHitTarget,
-                        triggerFont: theme.typography.control,
-                        isPresented: $isListPresented
-                    )
+        let selectedTitle = options.first { $0.id == selection }?.title
+
+        Group {
+            #if os(macOS)
+                MenuPickerDropdown(options: options, selection: $selection, selectedTitle: selectedTitle)
+            #else
+                if Self.usesWheelSheet(for: preferredStyle, itemCount: options.count) {
+                    MenuPickerWheel(options: options, selection: $selection, selectedTitle: selectedTitle)
                 } else {
-                    UIKitMenuPicker(
-                        items: items,
-                        currentValue: $currentValue,
-                        horizontalPadding: theme.spacing.oneAndHalfUnits,
-                        verticalPadding: theme.spacing.oneUnit,
-                        minimumHitTarget: theme.controls.minimumHitTarget,
-                        triggerFont: theme.typography.controlUIFont,
-                        foregroundColor: theme.colors.textPrimary,
-                        width: requiredWidth,
-                        onSelection: { newValue in
-                            currentValue = newValue
-                        }
-                    )
+                    MenuPickerDropdown(options: options, selection: $selection, selectedTitle: selectedTitle)
                 }
-            }
-            .frame(width: requiredWidth, alignment: .center)
-            .layoutPriority(1)
-            .accessibilityLabel(Text(Strings.MenuPicker.selectedOption(currentValue.title)))
-            .onChange(of: requiredWidth, initial: true) { _, newWidth in
-                handleWidthChange(newWidth)
-            }
-        #elseif canImport(AppKit)
-            let requiredWidth = measureWidth(for: theme.typography.controlNSFont)
-
-            AppKitMenuPicker(
-                items: items,
-                currentValue: $currentValue,
-                triggerFont: theme.typography.controlNSFont,
-                width: requiredWidth,
-                onSelection: { newValue in
-                    currentValue = newValue
-                }
-            )
-            .frame(width: requiredWidth, alignment: .leading)
-            .layoutPriority(1)
-            .accessibilityLabel(Text(Strings.MenuPicker.selectedOption(currentValue.title)))
-            .onChange(of: requiredWidth, initial: true) { _, newWidth in
-                handleWidthChange(newWidth)
-            }
-        #endif
-    }
-
-}
-
-// MARK: - State Helpers
-
-private extension MenuPicker {
-    /// Records a newly measured trigger width and forwards it to `onWidthChange`, ignoring
-    /// zero widths and repeats so the callback fires once per real change.
-    func handleWidthChange(_ width: CGFloat) {
-        guard width > 0 else { return }
-        if measuredWidth != width {
-            measuredWidth = width
+            #endif
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .layoutPriority(1)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.width
+        } action: { width in
+            guard width > 0 else { return }
             onWidthChange?(width)
         }
-    }
-
-}
-
-// MARK: - Platform Measurement
-
-#if canImport(UIKit)
-    private extension MenuPicker {
-        func measureWidth(for font: UIFont) -> CGFloat {
-            let textWidth = Self.maximumLabelWidth(labels, font: font)
-            return max(
-                theme.controls.minimumHitTarget,
-                textWidth + (theme.spacing.oneAndHalfUnits * 2) + theme.spacing.halfUnit)
+        .onChange(
+            of: Self.inputProblems(options: options, itemCount: itemCount, selection: selection), initial: true
+        ) { _, problems in
+            for problem in problems {
+                Self.logger.fault("MenuPicker input problem: \(String(describing: problem), privacy: .public)")
+            }
         }
     }
-#elseif canImport(AppKit)
-    private extension MenuPicker {
-        func measureWidth(for font: NSFont) -> CGFloat {
-            let textWidth = Self.maximumLabelWidth(labels, font: font)
-            return Self.appKitTriggerWidth(
-                textWidth: textWidth,
-                horizontalPadding: theme.spacing.oneAndHalfUnits,
-                edgeInset: theme.spacing.halfUnit,
-                popUpChrome: theme.spacing.threeUnits
-            )
+
+    /// Lists the caller mistakes present in the picker's input.
+    ///
+    /// - Parameters:
+    ///   - options: The options left after repeated values are removed.
+    ///   - itemCount: The number of items the caller passed.
+    ///   - selection: The bound selection.
+    nonisolated static func inputProblems(
+        options: [MenuPickerOption<SelectionValue>],
+        itemCount: Int,
+        selection: SelectionValue
+    ) -> [InputProblem] {
+        guard !options.isEmpty else { return [.noItems] }
+        var problems: [InputProblem] = []
+        if options.count < itemCount {
+            problems.append(.duplicateIDs)
         }
+        if !options.contains(where: { $0.id == selection }) {
+            problems.append(.selectionNotInItems)
+        }
+        return problems
     }
-#endif
-
-// MARK: - Helpers
-
-extension MenuPicker {
-    /// Preserves readable content while reserving a real native interaction target.
-    nonisolated static func triggerSize(content: CGSize, minimumHitTarget: CGFloat) -> CGSize {
-        CGSize(width: max(content.width, minimumHitTarget), height: max(content.height, minimumHitTarget))
-    }
-
-    #if canImport(UIKit)
-        static func maximumLabelWidth(_ labels: [String], font: UIFont) -> CGFloat {
-            labels.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
-        }
-    #elseif canImport(AppKit)
-        static func maximumLabelWidth(_ labels: [String], font: NSFont) -> CGFloat {
-            labels.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
-        }
-    #endif
 
     /// Determines whether the iOS picker should use its compact wheel sheet.
     nonisolated static func usesWheelSheet(
@@ -238,43 +160,23 @@ extension MenuPicker {
         case .wheel: true
         }
     }
-
-    /// Computes the fixed trigger width for the AppKit `NSPopUpButton` bridge.
-    ///
-    /// The popup hosts its title at a fixed `.frame(width:)`, so the width must account not only for
-    /// the measured text and horizontal padding but also for the disclosure-arrow chrome the control
-    /// always reserves on its trailing edge. Omitting `popUpChrome` squeezes the title region and
-    /// clips short labels (a 4-digit year would render as "2…").
-    nonisolated static func appKitTriggerWidth(
-        textWidth: CGFloat,
-        horizontalPadding: CGFloat,
-        edgeInset: CGFloat,
-        popUpChrome: CGFloat
-    ) -> CGFloat {
-        textWidth + (horizontalPadding * 2) + edgeInset + popUpChrome
-    }
 }
 
 // MARK: - Preview
 
-/// Sample item for the preview. Deliberately not an `Int` conformance: a public
-/// retroactive `Int: MenuPickerItem` would leak into every consumer module.
-private struct PreviewHour: MenuPickerItem {
-    let id: Int
-    var title: String { "\(id):00" }
+private struct PreviewHour {
+    let value: Int
+    var title: String { "\(value):00" }
 }
 
 #Preview {
-    @Previewable @State var currentValue = PreviewHour(id: 9)
+    @Previewable @State var hour = 9
+    let hours = (9...17).map { PreviewHour(value: $0) }
     PreviewContent { theme in
         VStack(spacing: theme.spacing.twoUnits) {
-            MenuPicker(items: (9...17).map { PreviewHour(id: $0) }, currentValue: $currentValue)
-            MenuPicker(
-                items: (9...17).map { PreviewHour(id: $0) }, currentValue: $currentValue,
-                preferredStyle: .wheel
-            )
+            MenuPicker(items: hours, id: \.value, selection: $hour, title: \.title)
+            MenuPicker(items: hours, id: \.value, selection: $hour, title: \.title, preferredStyle: .wheel)
         }
         .padding(theme.spacing.twoUnits)
-        .background(Color.pink)
     }
 }

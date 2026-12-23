@@ -69,7 +69,7 @@ elements, Reduce Motion handling, and adjustable/scroll actions on the paged
 controls. The package localizes its **own** chrome (the dismiss button,
 loading/typing announcements, chat speaker names, the default search and chat-composer
 placeholders, chat-composer field name and send/voice button labels, error prefixes, paginator and
-clear-search labels, the segmented picker's dot-badge value, questionnaire navigation and progress labels, floating action expansion states)
+clear-search labels, the segmented picker's dot-badge value, the menu picker's labels and hint, questionnaire navigation and progress labels, floating action expansion states)
 through a String Catalog resolved from `Bundle.module`; supported locales are
 translated in `Sources/Components/Resources/Localizable.xcstrings` and validated
 in CI.
