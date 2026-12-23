@@ -64,7 +64,7 @@ public struct AssistantQuickActionChipRow<Action: Identifiable>: View {
     @Environment(\.designTheme) private var theme
 
     public var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal) {
             HStack(spacing: theme.spacing.oneAndHalfUnits) {
                 ForEach(actions) { action in
                     let actionState = state(action)
@@ -81,6 +81,7 @@ public struct AssistantQuickActionChipRow<Action: Identifiable>: View {
                 }
             }
         }
+        .scrollIndicators(.hidden)
     }
 
     /// Returns a copy that gives each chip the accessibility identifier `identifier` resolves

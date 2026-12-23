@@ -39,26 +39,6 @@ enum CarouselRowMath {
         }
     }
 
-    /// Determines which scrollable edges should fade based on the current scroll
-    /// geometry. Returns `(false, false)` whenever the content fits inside the
-    /// viewport.
-    ///
-    /// Delegates to the shared ``ScrollLayoutMath`` so every scrollable
-    /// component resolves edge fades identically.
-    nonisolated static func edgeFade(
-        contentOffsetX: CGFloat,
-        contentWidth: CGFloat,
-        viewportWidth: CGFloat,
-        threshold: CGFloat = 1
-    ) -> (leading: Bool, trailing: Bool) {
-        ScrollLayoutMath.edgeFade(
-            contentOffsetX: contentOffsetX,
-            contentWidth: contentWidth,
-            viewportWidth: viewportWidth,
-            threshold: threshold
-        )
-    }
-
     /// Converts an accessibility scroll edge into a logical index delta.
     /// Leading/trailing flip under right-to-left layout so VoiceOver always
     /// advances forward through the items.

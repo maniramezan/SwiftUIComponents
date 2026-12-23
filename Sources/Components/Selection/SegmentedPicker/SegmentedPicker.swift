@@ -7,9 +7,8 @@ import SwiftUI
 ///
 /// The picker sizes itself to fit its segments when there is room and falls
 /// back to a horizontally scrolling row when the segments overflow. In the
-/// scrolling layout, the scrollable edges are veiled by a gradient that
-/// matches the trough color, signalling that more segments exist off-screen;
-/// the corresponding band fades away once the scroll reaches that end.
+/// scrolling layout, segments fade out at an edge while more segments are
+/// clipped beyond it; the fade disappears once the scroll reaches that end.
 /// Selecting a segment auto-scrolls it into the center of the visible area.
 ///
 /// ### Badging
@@ -186,9 +185,8 @@ private struct SegmentedPickerCompactRow<Item: MenuPickerItem, Label: View>: Vie
 }
 
 /// The horizontally-scrolling layout used when segments overflow the
-/// available width: the shared row inside a `ScrollView`, with geometry
-/// tracking for the edge veil, auto-scroll-to-selection, and accessibility
-/// scrolling.
+/// available width: the shared row inside a `ScrollView`, with edge fades,
+/// auto-scroll-to-selection, and accessibility scrolling.
 ///
 /// A dedicated `View` type — rather than an inline `@ViewBuilder` property —
 /// so SwiftUI can diff and update it independently of the compact variant.
@@ -200,15 +198,13 @@ struct SegmentedPickerScrollingRow<Item: MenuPickerItem, Label: View>: View {
     let sizing: SegmentSizing
     let density: SegmentDensity
 
-    @State private var geometry = ScrollGeometrySnapshot()
-
     @Environment(\.designTheme) private var theme
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
+            ScrollView(.horizontal) {
                 SegmentedPickerRow(
                     items: items,
                     selection: $selection,
@@ -219,23 +215,10 @@ struct SegmentedPickerScrollingRow<Item: MenuPickerItem, Label: View>: View {
                 )
                 .scrollTargetLayout()
             }
-            .onScrollGeometryChange(for: ScrollGeometrySnapshot.self) { scroll in
-                ScrollGeometrySnapshot(
-                    offsetX: scroll.contentOffset.x,
-                    contentWidth: scroll.contentSize.width,
-                    viewportWidth: scroll.containerSize.width
-                )
-            } action: { _, new in
-                geometry = new
-            }
+            .scrollIndicators(.hidden)
+            .scrollEdgeFade()
             .background(theme.colors.segmentUnselectedBackground, in: Capsule(style: .continuous))
             .overlay { SegmentedPickerTroughBorder() }
-            .scrollEdgeVeil(
-                geometry: geometry,
-                animation: activeAnimation,
-                troughColor: theme.colors.segmentUnselectedBackground,
-                bandWidth: theme.spacing.fourUnits
-            )
             .clipShape(Capsule(style: .continuous))
             .accessibilityElement(children: .contain)
             .accessibilityScrollAction { edge in
@@ -422,26 +405,6 @@ private struct SegmentedPickerBadge: View {
 /// parameters.
 enum SegmentedPickerMath {
 
-    /// Determines which scrollable edges should fade based on the current
-    /// scroll geometry. Returns `(false, false)` whenever the content fits
-    /// inside the viewport.
-    ///
-    /// Delegates to the shared ``ScrollLayoutMath`` so every scrollable
-    /// component resolves edge fades identically.
-    static func edgeFade(
-        contentOffsetX: CGFloat,
-        contentWidth: CGFloat,
-        viewportWidth: CGFloat,
-        threshold: CGFloat = 1
-    ) -> (leading: Bool, trailing: Bool) {
-        ScrollLayoutMath.edgeFade(
-            contentOffsetX: contentOffsetX,
-            contentWidth: contentWidth,
-            viewportWidth: viewportWidth,
-            threshold: threshold
-        )
-    }
-
     /// Converts an accessibility scroll edge into a logical selection delta.
     /// Leading/trailing edges flip in right-to-left layouts so VoiceOver users
     /// always advance forward through the items.
@@ -456,21 +419,6 @@ enum SegmentedPickerMath {
 }
 
 extension SegmentedPicker {
-
-    /// See ``SegmentedPickerMath/edgeFade(contentOffsetX:contentWidth:viewportWidth:threshold:)``.
-    nonisolated static func edgeFade(
-        contentOffsetX: CGFloat,
-        contentWidth: CGFloat,
-        viewportWidth: CGFloat,
-        threshold: CGFloat = 1
-    ) -> (leading: Bool, trailing: Bool) {
-        SegmentedPickerMath.edgeFade(
-            contentOffsetX: contentOffsetX,
-            contentWidth: contentWidth,
-            viewportWidth: viewportWidth,
-            threshold: threshold
-        )
-    }
 
     /// See ``SegmentedPickerMath/accessibilityStep(for:layoutDirection:)``.
     nonisolated static func accessibilityStep(
