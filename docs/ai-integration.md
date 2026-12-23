@@ -215,11 +215,10 @@ derived from the conformer's own slot, so a custom `Typography` inherits the who
 for these instead of re-weighting a slot inline at the call site.
 
 `TypographySlot` names any one of those members (base slot or weight variant) as a
-type-safe value, and `DesignText("…", slot: .headlineSemibold)` renders a string in that
-slot's font — the call-site-safe alternative to passing a raw `Font`. `DesignText` applies
-font only; compose `.foregroundStyle(…)` yourself. Use `DesignText(verbatim:slot:)` for
-strings that must not be localized. `TypographySlot.font(_:)` resolves the `Font` directly
-when a view needs the value.
+type-safe value, and `Text("…").typography(.headlineSemibold)` sets a view in that slot's
+font — the call-site-safe alternative to passing a raw `Font`. `typography(_:)` applies
+font only; compose `.foregroundStyle(…)` yourself. `TypographySlot.font(_:)` resolves the
+`Font` directly when a view needs the value.
 
 `Typography` requires `controlUIFont` on UIKit platforms and `controlNSFont` on AppKit.
 Provide those native fonts in custom conformers; picker triggers dispatch through the protocol.
@@ -529,7 +528,8 @@ Container:
     Container(style: .card) { content }
     // styles: .plain | .card (default) | .elevated (shadow) | .outlined
 
-Flip card (two-sided flashcard; tap or VoiceOver "Flip" action toggles it):
+Flip card (two-sided flashcard; one button named by the visible face; tap, activate, or Space/Return
+with keyboard focus toggles it; the hidden face takes no input):
     // self-managing — tracks its own flipped state
     FlipCard {
         Text("Bonjour")
@@ -543,7 +543,8 @@ Flip card (two-sided flashcard; tap or VoiceOver "Flip" action toggles it):
     FlipCard(animation: .spring(duration: 0.5)) { front } back: { back }
     // axis: .horizontal (default, sweeps left/right) | .vertical (sweeps top/bottom)
     // animation: defaults to theme.motion.standardAnimation when omitted
-    // Each face is wrapped in a card surface; Reduce Motion replaces the 3D flip with a cross-fade.
+    // Each face is wrapped in a card surface; Reduce Motion replaces the 3D flip, and any
+    // animation: override, with a short cross-fade.
 
 Disclosure card (summary remains visible; detail expands inline):
     DisclosureCard(isExpanded: $isExpanded) { summary } detail: { detail }
@@ -588,6 +589,7 @@ Async state container:
 
 Chat:
     ChatBubbleView(role: .user, content: "Hello")
+    // assistant content is Markdown: inline styles, plus paragraphs, lists, and code blocks as lines
     ChatBubbleView(role: .assistant, content: "Hi there")
     TypingIndicatorBubbleView()
     // structured-or-plain assistant bubble: renders `## ` sections when >= 2 are parsed, else falls back to plain markdown
@@ -631,6 +633,7 @@ Assistant conversation UI (streaming chat feature: quick-action chips + turn log
             onStart: { startDictation() }, onStop: { stopDictation() }
         )
     ) { send(draft) }
+    // .quoted wraps the body in the environment locale's quotation marks
     AssistantContextCard(title: "Example item", highlight: "Label", bodyText: "The sentence this item appeared in.", bodyStyle: .quoted, footnote: "From: Reference source")
     AssistantStatusBanner(message: "The assistant is temporarily unavailable.")
     AssistantUnavailableBanner(reason: "Turn on X in Settings to use this.", settingsAction: .init(title: "Open Settings", action: { openSettings() }))
@@ -672,9 +675,9 @@ Modifiers:
     // font + color from theme
     .designTextStyle(.headline)
     // text roles: .title | .headline | .body | .secondary | .caption | .error
-    // full type scale (font only, no color): DesignText("Label", slot: .title3Semibold)
-    // slot: one case per Typography member (base slots + weight ladder); DesignText(verbatim:slot:) for un-localized
-    // card surface with a selected state
+    // full type scale (font only, no color); one slot per Typography member (base slots + weight ladder)
+    .typography(.title3Semibold)
+    // card surface with a selected state: primary outline, selected trait, Reduce Transparency aware
     .designSelectableCardSurface(isSelected: true)
     // glass on iOS/macOS 26+, .ultraThinMaterial below
     .designAdaptiveSurface()

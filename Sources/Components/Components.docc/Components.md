@@ -96,7 +96,6 @@ Filter a numeric field with `numericInput(text:allowsDecimal:allowsNegative:)`; 
 
 - ``TextRole``
 - ``TypographySlot``
-- ``DesignText``
 
 ### Surfaces
 

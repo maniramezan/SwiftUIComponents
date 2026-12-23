@@ -38,6 +38,7 @@ public struct AssistantUnavailableBanner: View {
             HStack(spacing: theme.spacing.oneUnit) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(theme.colors.warning)
+                    .accessibilityHidden(true)
                 Text(reason)
                     .font(theme.typography.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
