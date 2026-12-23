@@ -1,3 +1,4 @@
+import DesignSystem
 import Foundation
 import SwiftUI
 import TestCommonsUI
@@ -606,6 +607,39 @@ struct QuestionnairePagingTests {
             #expect(model.shown.last == "b")
             let second = try #require(scrollView(in: host.hosting))
             #expect(second.contentView.bounds.origin.y == top)
+        }
+
+        @Test("a page sliding in stays inside the questionnaire")
+        func transitionIsClipped() throws {
+            let margin: CGFloat = 100
+            let theme = DefaultTheme(motion: DefaultMotion(standardAnimation: .linear(duration: 2)))
+            let host = HostedView(
+                QuestionnaireView(
+                    questions: ["a", "b"].map(Self.question),
+                    answers: .constant([:]),
+                    customInput: { _, _ in Color(.sRGB, red: 1, green: 0, blue: 0).frame(height: 300) },
+                    onSubmit: { _ in }
+                )
+                .frame(width: Self.size.width)
+                .padding(.horizontal, margin)
+                .background(Color.black)
+                .designTheme(theme),
+                size: CGSize(width: Self.size.width + 2 * margin, height: Self.size.height), scale: 1
+            )
+            defer { host.close() }
+            _ = host.waitForStableRender()
+            try click(at: CGPoint(x: margin + Self.nextButton.x, y: Self.nextButton.y), in: host.window)
+            RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+            let png = try #require(host.renderPNG())
+            let sliding = try #require(NSBitmapImageRep(data: png))
+
+            let isRed = { (red: CGFloat, green: CGFloat, blue: CGFloat) in red > 0.05 && green < red / 2 }
+            let outside = Int(margin + Self.size.width)..<sliding.pixelsWide
+            #expect(try sliding.pixelCount(columns: outside, where: isRed) == 0)
+
+            // The page was still on its way when the frame was captured.
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+            #expect(host.rendersDifferently(from: png))
         }
     #endif
 }
