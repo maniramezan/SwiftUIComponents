@@ -1,16 +1,9 @@
 import SwiftUI
 
-private struct ImageCacheStoreKey: EnvironmentKey {
-    static let defaultValue: (any ImageCacheStore)? = nil
-}
-
-public extension EnvironmentValues {
+extension EnvironmentValues {
     /// The shared image cache available to `CachedAsyncImage` views in this
     /// hierarchy. When set, views can omit the explicit `cache:` parameter.
-    var imageCache: (any ImageCacheStore)? {
-        get { self[ImageCacheStoreKey.self] }
-        set { self[ImageCacheStoreKey.self] = newValue }
-    }
+    @Entry public var imageCache: (any ImageCacheStore)?
 }
 
 public extension View {
