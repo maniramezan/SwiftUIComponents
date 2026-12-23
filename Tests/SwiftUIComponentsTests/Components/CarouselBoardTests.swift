@@ -47,6 +47,35 @@ func carouselShelfIdentifiableForwardsNewParameters() {
     _ = shelf.makeShelf()
 }
 
+@MainActor
+@Test("A shelf passes spacing and item positions through to its row")
+func carouselShelfForwardsRowOptions() throws {
+    var positions: Set<Int> = []
+    var spacings: Set<CGFloat> = []
+    for spacing in [0, 40] as [CGFloat] {
+        var minX: CGFloat?
+        renderForCoverage(
+            CarouselShelf(
+                "Options", items: ["a", "b"], id: \.self, sizing: .fixedWidth(60), spacing: spacing, snapping: .free
+            ) { item, position in
+                Color.red
+                    .frame(height: 40)
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.frame(in: .scrollView).minX
+                    } action: { value in
+                        positions.insert(position)
+                        if position == 1 { minX = value }
+                    }
+            }
+            .makeShelf()
+        )
+        // The scroll view's space starts after the inset, leaving one 60-point item and one gap.
+        spacings.insert(try #require(minX) - 60)
+    }
+    #expect(positions == [0, 1])
+    #expect(spacings == [0, 40])
+}
+
 // MARK: - Result builder
 
 @MainActor

@@ -1,5 +1,4 @@
 import DesignSystem
-import OSLog
 import SwiftUI
 
 /// A horizontally scrolling row of items that reveals a sliver of the next item
@@ -44,16 +43,11 @@ where Data: RandomAccessCollection, ID: Hashable, Content: View {
     let rowHeight: CGFloat?
     let content: (Data.Element, Int) -> Content
 
-    @State var viewportWidth: CGFloat = 0
-    @State var scrollTarget: ID?
+    @State private var scrollTarget: ID?
 
-    @Environment(\.designTheme) var theme
+    @Environment(\.designTheme) private var theme
 
-    nonisolated private static var logger: Logger {
-        Logger(subsystem: "com.swiftuicomponents", category: "CarouselRow")
-    }
-
-    // MARK: - Initializer
+    // MARK: - Initializers
 
     /// Creates a carousel row over a collection keyed by an explicit key path.
     ///
@@ -84,35 +78,33 @@ where Data: RandomAccessCollection, ID: Hashable, Content: View {
         rowHeight: CGFloat? = nil,
         @ViewBuilder content: @escaping (Data.Element) -> Content
     ) {
-        if rows > 1, rowHeight == nil {
-            // Log rather than trap: a missing height should degrade to a single row in a
-            // shipping app, not crash it. `CarouselRowLane` already falls back when
-            // `rowHeight` is `nil`.
-            Self.logger.fault(
-                "CarouselRow needs a rowHeight when rows is \(rows, privacy: .public); showing one row."
-            )
-        }
-        self.items = items
-        self.idKeyPath = id
-        self.sizing = sizing
-        self.explicitSpacing = spacing
-        self.snapping = snapping
-        self.rows = max(1, rows)
-        self.rowHeight = rowHeight
-        self.content = { element, _ in content(element) }
+        self.init(
+            items,
+            id: id,
+            sizing: sizing,
+            spacing: spacing,
+            snapping: snapping,
+            rows: rows,
+            rowHeight: rowHeight,
+            indexedContent: { element, _ in content(element) }
+        )
     }
 
-    /// Creates a carousel row that reports each item's zero-based collection index.
+    /// Creates a carousel row whose content also receives each item's position.
     ///
     /// - Parameters:
     ///   - items: The items to display. An empty collection renders nothing.
-    ///   - id: A key path to a stable, hashable identifier for each item.
-    ///   - sizing: How each item is sized along the scroll axis.
-    ///   - spacing: The gap between items and the leading/trailing inset.
-    ///   - snapping: How the row settles after a drag.
-    ///   - rows: The number of stacked rows items flow into.
-    ///   - rowHeight: The height of one row when `rows` is greater than `1`.
-    ///   - indexedContent: A view builder invoked with each item and its stable,
+    ///   - id: A key path to a stable, hashable identifier for each item. Pass
+    ///     `\.id` for `Identifiable` items.
+    ///   - sizing: How each item is sized along the scroll axis. Defaults to
+    ///     ``CarouselItemSizing/peek(visibleCount:peek:)`` with one visible item.
+    ///   - spacing: The gap between items and the leading/trailing inset. When
+    ///     `nil` (the default), the theme's `spacing.twoUnits` is used.
+    ///   - snapping: How the row settles after a drag. Defaults to
+    ///     ``CarouselSnapping/viewAligned``.
+    ///   - rows: The number of stacked rows items flow into. Defaults to `1`.
+    ///   - rowHeight: The height of one row; required when `rows` > `1`.
+    ///   - indexedContent: A view builder invoked with each item and its current
     ///     zero-based position in `items`.
     public init(
         _ items: Data,
@@ -124,11 +116,6 @@ where Data: RandomAccessCollection, ID: Hashable, Content: View {
         rowHeight: CGFloat? = nil,
         @ViewBuilder indexedContent: @escaping (Data.Element, Int) -> Content
     ) {
-        if rows > 1, rowHeight == nil {
-            Self.logger.fault(
-                "CarouselRow needs a rowHeight when rows is \(rows, privacy: .public); showing one row."
-            )
-        }
         self.items = items
         self.idKeyPath = id
         self.sizing = sizing
@@ -143,10 +130,17 @@ where Data: RandomAccessCollection, ID: Hashable, Content: View {
 
     /// The SwiftUI body for the carousel row.
     public var body: some View {
-        if items.isEmpty {
-            EmptyView()
-        } else {
-            scrollBody
+        if !items.isEmpty {
+            CarouselRowScrollContent(
+                items: CarouselRowItems(base: items, idKeyPath: idKeyPath),
+                sizing: sizing,
+                spacing: explicitSpacing ?? theme.spacing.twoUnits,
+                snapping: snapping,
+                rows: rows,
+                rowHeight: rowHeight,
+                content: content,
+                scrollTarget: $scrollTarget
+            )
         }
     }
 }
@@ -187,51 +181,5 @@ public extension CarouselRow where Data.Element: Identifiable, ID == Data.Elemen
             rowHeight: rowHeight,
             content: content
         )
-    }
-
-    /// Creates an indexed carousel row using each `Identifiable` item's `id`.
-    ///
-    /// - Parameters:
-    ///   - items: The items to display. An empty collection renders nothing.
-    ///   - sizing: How each item is sized along the scroll axis.
-    ///   - spacing: The gap between items and the leading/trailing inset.
-    ///   - snapping: How the row settles after a drag.
-    ///   - rows: The number of stacked rows items flow into.
-    ///   - rowHeight: The height of one row when `rows` is greater than `1`.
-    ///   - indexedContent: A view builder invoked with each item and its stable,
-    ///     zero-based position in `items`.
-    init(
-        _ items: Data,
-        sizing: CarouselItemSizing = .peek(),
-        spacing: CGFloat? = nil,
-        snapping: CarouselSnapping = .viewAligned,
-        rows: Int = 1,
-        rowHeight: CGFloat? = nil,
-        @ViewBuilder indexedContent: @escaping (Data.Element, Int) -> Content
-    ) {
-        self.init(
-            items,
-            id: \.id,
-            sizing: sizing,
-            spacing: spacing,
-            snapping: snapping,
-            rows: rows,
-            rowHeight: rowHeight,
-            indexedContent: indexedContent
-        )
-    }
-}
-
-// MARK: - Viewport width
-
-/// Preference key that reports the row's allocated width. Measuring the width
-/// with a `GeometryReader` (rather than the scroll-geometry callback) yields a
-/// correct item width on the very first layout pass and works in any parent
-/// that allocates the row a finite width — including a flexible `HStack` slot.
-struct CarouselViewportWidthKey: PreferenceKey {
-    static var defaultValue: CGFloat { 0 }
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
     }
 }

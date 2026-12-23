@@ -44,6 +44,7 @@ private struct ShowcaseDetailContent: View {
         case .compactAction: CompactActionDetailView()
         case .floatingAction: FloatingActionButtonDetailView()
         case .expandableFloatingAction: ExpandableFloatingActionButtonDetailView()
+        case .toolbarButtons: ToolbarButtonsDetailView()
         case .searchBar: SearchBarDetailView()
         case .toggle: ToggleDetailView()
         case .menuPicker: MenuPickerDetailView()

@@ -8,7 +8,7 @@ Themeable, cross-platform SwiftUI views and modifiers built on top of `DesignSys
 
 ### Indexed carousel content
 
-Use the `indexedContent` initializer of ``CarouselRow`` when a view needs both the item and its zero-based offset in the collection. The offset follows the collection order across rows. Keep item identity independent of that offset when items can move.
+Use the `indexedContent` initializer of ``CarouselRow`` or ``CarouselShelf`` when a view needs both the item and its zero-based offset in the collection. It takes an explicit `id` key path. The offset follows the collection order across rows. Keep item identity independent of that offset when items can move.
 
 ### Interactive Showcase
 
@@ -156,6 +156,9 @@ so Observation can track title changes even when the pager is constructed once. 
 page content on first selection and keep visited pages mounted while their IDs remain in the collection,
 preserving page-local state. Inactive pages are hidden from interaction and accessibility.
 
+``TitledPageView/titleAlignment(_:)`` and ``TitledPageView/indicatorStyle(_:)`` adjust the default title
+strip and indicator; ``TitledPageView/titleContent(_:)`` and ``TitledPageView/footerContent(_:)`` replace
+them. A swipe updates only the title and footer, never the page content.
 
 - ``TitledPageView``
 - ``TitledPageTitleAlignment``
