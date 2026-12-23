@@ -1,6 +1,6 @@
 # ``DesignSystem``
 
-A platform-agnostic design token layer providing spacing, radius, stroke, motion, color, and typography primitives.
+A platform-agnostic design token layer providing spacing, radius, stroke, control, motion, color, and typography primitives.
 
 ## Overview
 
@@ -41,12 +41,25 @@ to ``DefaultTheme`` to override these weights independently of spacing.
 - ``Stroke``
 - ``DefaultStroke``
 
+### Controls
+
+``Theme/controls`` sizes interactive components. ``Controls/metrics(for:)`` gives the height and
+content insets for a SwiftUI `ControlSize`, so `controlSize(_:)` resizes themed controls the way it
+resizes system ones. ``Controls/minimumHitTarget`` is separate from the visual height, and
+``Controls/opacity(isEnabled:isPressed:)`` resolves the opacity for the current state.
+
+- ``Controls``
+- ``DefaultControls``
+- ``ControlMetrics``
+
 ### Motion
 
-- ``Motion/orbitalRevolutionDuration``
+Use ``Motion/animation(reducingMotion:)`` for simple state changes and
+``Motion/selectionAnimation(reducingMotion:)`` for content that travels between resting positions.
+Both substitute ``Motion/reducedMotionAnimation`` under Reduce Motion.
+
 - ``Motion``
 - ``DefaultMotion``
-- ``MotionSpring``
 
 ### State
 

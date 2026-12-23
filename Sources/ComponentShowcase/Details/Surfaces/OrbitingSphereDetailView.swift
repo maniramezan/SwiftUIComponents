@@ -54,7 +54,7 @@ private struct ShowcaseOrbitPreview: View {
                     SphereView(diameter: appearance.itemSize, tint: appearance.tint) {
                         Text(item.label).foregroundStyle(theme.colors.onPrimary)
                     }
-                    .frame(minWidth: theme.motion.minimumHitTarget, minHeight: theme.motion.minimumHitTarget)
+                    .frame(minWidth: theme.controls.minimumHitTarget, minHeight: theme.controls.minimumHitTarget)
                 }
                 .buttonStyle(.plain)
                 .disabled(!isPaused)

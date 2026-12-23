@@ -57,7 +57,7 @@ public struct SectionHeader: View {
                 Button(actionLabel, action: onAction)
                     .font(theme.typography.subheadline)
                     .foregroundStyle(theme.colors.primary)
-                    .frame(minHeight: theme.motion.minimumHitTarget)
+                    .frame(minHeight: theme.controls.minimumHitTarget)
             }
         }
         .padding(.horizontal, theme.spacing.twoUnits)

@@ -69,7 +69,7 @@ public struct ListRow<Accessory: View>: View {
                 .font(theme.typography.subheadline)
                 .foregroundStyle(theme.colors.textSecondary)
         }
-        .frame(minHeight: theme.motion.minimumHitTarget)
+        .frame(minHeight: theme.controls.minimumHitTarget)
         .contentShape(Rectangle())
     }
 }

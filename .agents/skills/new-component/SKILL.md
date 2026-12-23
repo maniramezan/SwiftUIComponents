@@ -10,8 +10,8 @@ Follow every step; a component PR is incomplete without all of them (see `AGENTS
 ## 1. Check for an existing building block
 
 Search `Sources/Components` and the **Reusable Shared Helpers** list in `AGENTS.md` first.
-Extend or compose an existing component (e.g. `ListRow`, `TextInputField`, `NoticeCard`,
-`PillMetrics`, `ScrollLayoutMath`) instead of adding a near-duplicate.
+Extend or compose an existing component (e.g. `ListRow`, `TextInputField`,
+`designNoticeCard`, `designPillMetrics`, `scrollEdgeFade`) instead of adding a near-duplicate.
 
 ## 2. Source file
 

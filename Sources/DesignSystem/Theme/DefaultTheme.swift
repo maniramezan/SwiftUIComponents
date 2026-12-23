@@ -8,7 +8,9 @@ public struct DefaultTheme: Theme {
     public let radius: any Radius
     /// Stroke widths used by borders, separators, and selected states.
     public let stroke: any Stroke
-    /// Motion and interaction tokens such as hit targets and disabled opacity.
+    /// Control sizes, hit target, and pressed and disabled opacities.
+    public let controls: any Controls
+    /// Animation tokens.
     public let motion: any Motion
     /// Semantic color palette used by components.
     public let colors: any ColorTheme
@@ -20,6 +22,7 @@ public struct DefaultTheme: Theme {
         spacing: any Spacing = DefaultSpacing(),
         radius: any Radius = DefaultRadius(),
         stroke: any Stroke = DefaultStroke(),
+        controls: any Controls = DefaultControls(),
         motion: any Motion = DefaultMotion(),
         colors: any ColorTheme = DefaultColors(),
         typography: any Typography = DefaultTypography()
@@ -27,6 +30,7 @@ public struct DefaultTheme: Theme {
         self.spacing = spacing
         self.radius = radius
         self.stroke = stroke
+        self.controls = controls
         self.motion = motion
         self.colors = colors
         self.typography = typography

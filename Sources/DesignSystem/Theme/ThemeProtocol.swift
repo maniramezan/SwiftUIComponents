@@ -6,7 +6,9 @@ public protocol Theme: Sendable {
     var radius: any Radius { get }
     /// Stroke-width scale.
     var stroke: any Stroke { get }
-    /// Motion and interaction tokens.
+    /// Control sizing and interaction-state tokens.
+    var controls: any Controls { get }
+    /// Animation tokens.
     var motion: any Motion { get }
     /// Semantic color theme.
     var colors: any ColorTheme { get }

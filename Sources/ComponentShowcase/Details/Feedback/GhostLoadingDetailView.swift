@@ -72,25 +72,11 @@ struct GhostLoadingDetailView: View {
             .designGhostShimmer()
             .environment(\.isGhostShimmerDisabled, !sweepEnabled)
 
-            ShowcaseSection("Overlay & interactive role tokens") {
+            ShowcaseSection("Role tokens") {
                 VStack(alignment: .leading, spacing: theme.spacing.oneUnit) {
-                    RoleSwatch("interactiveSubtle", color: theme.colors.interactiveSubtle)
-                    RoleSwatch("overlaySubtle", color: theme.colors.overlaySubtle)
-                    RoleSwatch("overlayMedium", color: theme.colors.overlayMedium, onColor: theme.colors.onOverlay)
-                    RoleSwatch("overlayHeavy", color: theme.colors.overlayHeavy, onColor: theme.colors.onOverlay)
-                    RoleSwatch("shimmerHighlight", color: theme.colors.shimmerHighlight)
-                    LinearGradient(
-                        colors: [theme.colors.overlayShadowStart, theme.colors.overlayShadowEnd],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: theme.spacing.fourUnits)
-                    .clipShape(RoundedRectangle(cornerRadius: theme.radius.oneUnit, style: .continuous))
-                    .overlay(alignment: .leading) {
-                        Text("overlayShadowStart → overlayShadowEnd")
-                            .designTextStyle(.caption)
-                            .padding(.leading, theme.spacing.oneUnit)
-                    }
+                    RoleSwatch(name: "interactiveSubtle", color: theme.colors.interactiveSubtle)
+                    RoleSwatch(name: "controlTrack", color: theme.colors.controlTrack)
+                    RoleSwatch(name: "shimmerHighlight", color: theme.colors.shimmerHighlight)
                 }
             }
         }
@@ -101,27 +87,13 @@ struct GhostLoadingDetailView: View {
 private struct RoleSwatch: View {
     let name: String
     let color: Color
-    var onColor: Color?
     @Environment(\.designTheme) private var theme
-
-    init(_ name: String, color: Color, onColor: Color? = nil) {
-        self.name = name
-        self.color = color
-        self.onColor = onColor
-    }
 
     var body: some View {
         HStack(spacing: theme.spacing.oneUnit) {
             RoundedRectangle(cornerRadius: theme.radius.oneUnit, style: .continuous)
                 .fill(color)
                 .frame(width: theme.spacing.sixUnits, height: theme.spacing.fourUnits)
-                .overlay {
-                    if let onColor {
-                        Text("Aa")
-                            .font(theme.typography.caption)
-                            .foregroundStyle(onColor)
-                    }
-                }
                 .overlay {
                     RoundedRectangle(cornerRadius: theme.radius.oneUnit, style: .continuous)
                         .stroke(theme.colors.border, lineWidth: 1)

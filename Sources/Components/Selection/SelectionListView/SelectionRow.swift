@@ -97,7 +97,7 @@ struct SelectionRowContent: View {
         }
         .padding(.leading, isIndented ? theme.spacing.twoUnits : 0)
         .contentShape(Rectangle())
-        .frame(minHeight: theme.motion.minimumHitTarget)
+        .frame(minHeight: theme.controls.minimumHitTarget)
     }
 }
 

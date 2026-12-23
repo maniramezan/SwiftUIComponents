@@ -179,7 +179,7 @@ private struct SegmentedPickerCompactRow<Item: MenuPickerItem, Label: View>: Vie
             sizing: sizing,
             density: density
         )
-        .background(theme.colors.segmentUnselectedBackground, in: Capsule(style: .continuous))
+        .background(theme.colors.controlTrack, in: Capsule(style: .continuous))
         .overlay { SegmentedPickerTroughBorder() }
     }
 }
@@ -217,7 +217,7 @@ struct SegmentedPickerScrollingRow<Item: MenuPickerItem, Label: View>: View {
             }
             .scrollIndicators(.hidden)
             .scrollEdgeFade()
-            .background(theme.colors.segmentUnselectedBackground, in: Capsule(style: .continuous))
+            .background(theme.colors.controlTrack, in: Capsule(style: .continuous))
             .overlay { SegmentedPickerTroughBorder() }
             .clipShape(Capsule(style: .continuous))
             .accessibilityElement(children: .contain)
@@ -345,7 +345,7 @@ private struct SegmentedPickerSegment<Item: MenuPickerItem, Label: View>: View {
                     SegmentedPickerBadge(text: badge?(item))
                         .padding([.top, .trailing], theme.spacing.halfUnit)
                 }
-                .frame(minHeight: density == .compact ? theme.spacing.fourUnits : theme.motion.minimumHitTarget)
+                .frame(minHeight: density == .compact ? theme.spacing.fourUnits : theme.controls.minimumHitTarget)
                 .foregroundStyle(isActive ? theme.colors.onPrimary : theme.colors.textPrimary)
                 .background {
                     Capsule(style: .continuous)

@@ -31,7 +31,7 @@ struct FloatingActionButtonTests {
             .designTheme(
                 DefaultTheme(
                     spacing: DefaultSpacing(sixUnits: 64),
-                    motion: DefaultMotion(minimumHitTarget: 60)
+                    controls: DefaultControls(minimumHitTarget: 60)
                 )
             )
             .dynamicTypeSize(.accessibility3),

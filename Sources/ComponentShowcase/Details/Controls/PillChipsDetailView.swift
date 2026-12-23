@@ -9,11 +9,13 @@ struct PillChipsDetailView: View {
     @State private var showsActionValue = true
     @State private var emphasizesActionLabel = true
     @State private var actionTapCount = 0
+    @State private var controlSize = ControlSize.regular
     @Environment(\.designTheme) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.twoUnits) {
             ShowcaseSection("Interactive filter chips") {
+                ShowcaseControlSizePicker(selection: $controlSize)
                 FlowLayout(spacing: theme.spacing.oneUnit) {
                     ForEach(options, id: \.self) { option in
                         PillChip(option, isSelected: selected == option) {
@@ -63,6 +65,7 @@ struct PillChipsDetailView: View {
                 }
             }
         }
+        .controlSize(controlSize)
     }
 }
 
