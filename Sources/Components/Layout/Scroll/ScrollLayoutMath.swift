@@ -37,18 +37,33 @@ enum ScrollLayoutMath {
         // `containerSize` leaves the insets out; content is clipped only past the full viewport.
         let containerLength = isHorizontal ? geometry.containerSize.width : geometry.containerSize.height
         let viewportLength = containerLength + insetLength
-        // SwiftUI measures a horizontal offset from the leading edge in both directions, but in
-        // right-to-left layouts the reported value is too large by the total inset.
-        var offset = isHorizontal ? geometry.contentOffset.x : geometry.contentOffset.y
-        if isHorizontal, layoutDirection == .rightToLeft {
-            offset -= insetLength
-        }
+        let offset = contentOffset(in: geometry, axis: axis, layoutDirection: layoutDirection)
 
         guard contentLength > containerLength + threshold else { return ScrollEdgeOverflow() }
         return ScrollEdgeOverflow(
             start: offset > threshold,
             end: offset + viewportLength < contentLength - threshold
         )
+    }
+
+    /// The content offset along `axis`, measured the same way in both layout directions.
+    ///
+    /// SwiftUI measures a horizontal offset from the leading edge in both directions, but in
+    /// right-to-left layouts the reported value is too large by the total horizontal inset.
+    ///
+    /// - Parameters:
+    ///   - geometry: The scroll view's current geometry.
+    ///   - axis: The scrolling axis to inspect.
+    ///   - layoutDirection: The scroll view's layout direction.
+    /// - Returns: The offset, which rests at minus the leading (or top) inset at the start.
+    nonisolated static func contentOffset(
+        in geometry: ScrollGeometry,
+        axis: Axis,
+        layoutDirection: LayoutDirection
+    ) -> CGFloat {
+        guard axis == .horizontal else { return geometry.contentOffset.y }
+        guard layoutDirection == .rightToLeft else { return geometry.contentOffset.x }
+        return geometry.contentOffset.x - geometry.contentInsets.leading - geometry.contentInsets.trailing
     }
 
     /// Converts an accessibility scroll edge into a logical index delta.

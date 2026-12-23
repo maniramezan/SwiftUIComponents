@@ -4,9 +4,9 @@ The theme-aware `View` modifiers `Components` adds, and when to reach for each.
 
 ## Overview
 
-Every styling concern that more than one component shares — card and capsule
+Styling concerns that more than one component shares — card and capsule
 surfaces, chip metrics, text roles, notice cards, the Liquid Glass fallback, the
-skeleton shimmer — is exposed as a `design*` modifier on `View`. They read the
+skeleton shimmer — are exposed as `design*` modifiers on `View`. They read the
 active `Theme` from the environment and resolve spacing, radius, colour, and
 typography from its tokens, so a re-themed app restyles without touching call
 sites.
@@ -134,7 +134,8 @@ Text("Section")
   a skeleton layout, not per block. Static under Reduce Motion; the
   `\.isGhostShimmerDisabled` environment value forces the static form for
   deterministic snapshots.
-- term `toast(_:role:isPresented:edge:duration:action:)` and `toast(isPresented:content:)`:
+- term `toast(_:role:systemImage:isPresented:edge:duration:action:)` and
+  `toast(isPresented:edge:duration:content:)`:
   Presents a transient ``ToastView`` over a full-bleed parent. Top/bottom
   placement is safe-area-aware, honours Reduce Motion, and swipe-to-dismiss is
   always on. Replacing a visible message toast restarts its deadline and announces the new
@@ -154,9 +155,12 @@ VStack {
 Both honour the `UIDesignRequiresCompatibility` Info.plist key — when it is
 `true`, the fallback is always used regardless of OS version.
 
-- term `designAdaptiveSurface(tint: Color? = nil, interactive: Bool = false, cornerRadius: CGFloat? = nil)`:
-  Glass surface on iOS/macOS 26+, `.ultraThinMaterial` below. `tint` colours the
-  glass; `interactive` lets it respond to pointer and press.
+- term `designAdaptiveSurface(tint:interactive:cornerRadius:shape:fallbackBorderColor:fallbackBorderWidth:)`:
+  Glass surface on iOS/macOS 26+, `.ultraThinMaterial` below. Every argument has a default:
+  `tint` colours the glass, `interactive` lets it respond to pointer and press, `shape` is an
+  ``AdaptiveSurfaceShape`` (`.roundedRectangle` by default, using `cornerRadius`), and the two
+  `fallbackBorder` arguments outline the material fallback. Reduce Transparency uses a regular
+  material.
 - term `designAdaptiveButtonStyle(prominent: Bool = false)`:
   `.glass` / `.glassProminent` button style on 26+, `.bordered` /
   `.borderedProminent` below.
@@ -173,6 +177,18 @@ Both target ``TitledPageView`` in the hierarchy below them.
   shorthand for toggling it without touching inherited timing or distance. Apply this narrow
   override closer to the pager than a complete shared configuration. A complete configuration
   replaces all fields; normal SwiftUI environment precedence applies.
+
+## Layout direction
+
+- term `interfaceLayoutDirection(_ direction: LayoutDirection)`:
+  Lays out a hierarchy left-to-right or right-to-left and rebuilds it when the direction changes,
+  for apps that switch interface language without relaunching. Apply it once at the root of a
+  scene's content; a change discards view-local state inside it.
+
+```swift
+RootView()
+    .interfaceLayoutDirection(isRightToLeft ? .rightToLeft : .leftToRight)
+```
 
 ## Orbits
 

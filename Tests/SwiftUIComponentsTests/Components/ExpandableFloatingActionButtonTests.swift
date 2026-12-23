@@ -488,14 +488,14 @@ struct ExpandableFloatingActionButtonTests {
             let host = HostedView(FloatingActionTestView(state: state), size: CGSize(width: 300, height: 240))
             defer { host.close() }
             _ = host.waitForStableRender()
-            try click(host, at: CGPoint(x: 276, y: 24))
+            try click(at: CGPoint(x: 276, y: 24), in: host.window)
             _ = host.waitForStableRender()
             #expect(state.expanded)
-            try click(host, at: CGPoint(x: 276, y: 78))
+            try click(at: CGPoint(x: 276, y: 78), in: host.window)
             _ = host.waitForStableRender()
             #expect(state.selections == [0])
             #expect(!state.expanded)
-            try click(host, at: CGPoint(x: 276, y: 78))
+            try click(at: CGPoint(x: 276, y: 78), in: host.window)
             #expect(state.selections == [0])
         }
 
@@ -507,11 +507,11 @@ struct ExpandableFloatingActionButtonTests {
             let host = HostedView(FloatingActionTestView(state: state), size: CGSize(width: 300, height: 240))
             defer { host.close() }
             _ = host.waitForStableRender()
-            try click(host, at: CGPoint(x: 250, y: 78))
+            try click(at: CGPoint(x: 250, y: 78), in: host.window)
             #expect(state.selections.isEmpty)
             state.disabled = true
             _ = host.waitForStableRender()
-            try click(host, at: CGPoint(x: 276, y: 24))
+            try click(at: CGPoint(x: 276, y: 24), in: host.window)
             #expect(state.expanded)
         }
 
@@ -522,7 +522,7 @@ struct ExpandableFloatingActionButtonTests {
             defer { host.close() }
             _ = host.waitForStableRender()
             for _ in 0..<5 {
-                try click(host, at: CGPoint(x: 276, y: 24))
+                try click(at: CGPoint(x: 276, y: 24), in: host.window)
                 RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
             }
             _ = host.waitForStableRender()
@@ -537,7 +537,7 @@ struct ExpandableFloatingActionButtonTests {
             defer { host.close() }
             host.window.makeKeyAndOrderFront(nil)
             _ = host.waitForStableRender()
-            try click(host, at: CGPoint(x: 276, y: 24))
+            try click(at: CGPoint(x: 276, y: 24), in: host.window)
             _ = host.waitForStableRender()
             #expect(state.expanded)
             let event = try #require(
@@ -552,20 +552,6 @@ struct ExpandableFloatingActionButtonTests {
             host.window.sendEvent(event)
             _ = host.waitForStableRender()
             #expect(!state.expanded)
-        }
-
-        private func click<Content: View>(_ host: HostedView<Content>, at point: CGPoint) throws {
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                let event = try #require(
-                    NSEvent.mouseEvent(
-                        with: type, location: point, modifierFlags: [],
-                        timestamp: ProcessInfo.processInfo.systemUptime,
-                        windowNumber: host.window.windowNumber, context: nil,
-                        eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0
-                    )
-                )
-                host.window.sendEvent(event)
-            }
         }
 
         private func scrollViews(in view: NSView) -> [NSScrollView] {

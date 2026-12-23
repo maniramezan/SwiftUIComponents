@@ -10,7 +10,7 @@
 - `Package.swift` is the single source of truth; keep the declared platforms (macOS 15, iOS 18, Mac Catalyst 18) consistent and only add targets when isolation truly requires it.
 - Primary sources live in `Sources/DesignSystem/` and `Sources/Components/`; store each public view or modifier in its own file with private helpers nearby.
 - `ComponentShowcase` is a demo/reference target for previews and exploration. Do not add reusable production APIs there; promote stable UI into `Components` instead.
-- Tests live under `Tests/SwiftUIComponentsTests/` and should mirror source file names (e.g., `MenuPickerTests.swift`). Shared fixtures or snapshots go in `Tests/Resources/`.
+- Tests live under `Tests/SwiftUIComponentsTests/` and should mirror source file names (e.g., `MenuPickerTests.swift`). Shared test helpers go in `Tests/SwiftUIComponentsTests/Support/`; snapshot tests go in `Tests/SwiftUIComponentsTests/Snapshots/`.
 - DocC catalogs live in `Sources/<Target>/<Target>.docc/`. Each library target has its own catalog with a landing page.
 
 ## Architecture Decisions
@@ -22,7 +22,7 @@
 
 ### Reusable Shared Helpers
 Before reaching for a bespoke implementation, check whether an existing shared helper already covers the case — deduplicating these is the intended design, not an accident:
-- **`.scrollEdgeFade(_:length:)`** (`Sources/Components/Layout/Scroll/ScrollEdgeFade.swift`): internal alpha mask that fades the ends of a horizontal or vertical `ScrollView` while content is clipped beyond them (`SegmentedPicker`, `CarouselRow`, `ExpandableFloatingActionButton`, `AssistantQuickActionChipRow`). Apply it to the `ScrollView` before its background. It tracks only which ends overflow; do not store scroll offsets to drive a fade. `ScrollLayoutMath` holds the geometry (`edgeOverflow`, including the content-inset and right-to-left offset rules) and `accessibilityStep`.
+- **`.scrollEdgeFade(_:length:)`** (`Sources/Components/Layout/Scroll/ScrollEdgeFade.swift`): internal alpha mask that fades the ends of a horizontal or vertical `ScrollView` while content is clipped beyond them (`SegmentedPicker`, `CarouselRow`, `ExpandableFloatingActionButton`, `AssistantQuickActionChipRow`). Apply it to the `ScrollView` before its background. It tracks only which ends overflow; do not store scroll offsets to drive a fade. `ScrollLayoutMath` holds the geometry (`edgeOverflow`, `contentOffset` with its right-to-left inset correction, which paging progress shares) and `accessibilityStep`.
 - **`Bundle.requiresDesignCompatibility`** (`Sources/Components/Surfaces/Adaptive/Bundle+Compatibility.swift`): the single source for the `UIDesignRequiresCompatibility` Info.plist decision used by glass vs. fallback surfaces/buttons. Reuse it instead of re-reading the Info.plist key inline.
 - **`.designNoticeCard(background:cornerRadius:padding:)`** (`Sources/Components/Feedback/Notice/NoticeCard.swift`): full-width, padded, rounded container for inline notice, banner, and error cards. Reuse for any surface with a fill color, `twoUnits` default padding, and `oneAndHalfUnits` corner radius.
 - **`.designPillMetrics(horizontalPadding:)`** (`Sources/Components/Selection/Chips/PillMetrics.swift`): capsule-pill insets and height for the current `controlSize`, and a capsule hit region. Combine with `.designCapsuleSurface(...)` rather than hand-rolling chip backgrounds.
@@ -33,7 +33,7 @@ Before reaching for a bespoke implementation, check whether an existing shared h
 - **Public building blocks**: settings/list rows → `ListRow`; labeled form inputs → `TextInputField`; linear progress → `ThemeProgressViewStyle`; circular identity → `AvatarView`; wrapping chips/tags → `FlowLayout`. Compose these rather than adding near-duplicates.
 
 ## API Hygiene
-- **No public conformances of types you don't own.** Never add `extension Int: SomeProtocol` (or any standard-library/SwiftUI type) to a library target — the conformance leaks into every consumer module and collides with theirs. Previews and tests use private sample types (e.g. `MenuPickerTestItem`).
+- **No public conformances of types you don't own.** Never add `extension Int: SomeProtocol` (or any standard-library/SwiftUI type) to a library target — the conformance leaks into every consumer module and collides with theirs. Previews and tests use private sample types (e.g. `PreviewAction`, `CarouselTestItem`).
 - **Log, don't trap, on caller misuse.** For invalid arguments (empty items, selection not in items, `rows > 1` without `rowHeight`) log an OSLog `.fault` with subsystem `com.swiftuicomponents` and degrade gracefully. `precondition`/`fatalError` crash the host app.
 - **Package-owned strings are localized.** Any text the package itself shows or speaks (placeholders, accessibility labels, role names) goes through `Strings` in `Sources/Components/Localization/Strings.swift` and the String Catalog with every locale listed in `Scripts/check-localizations.py`. Never hard-code English in an `accessibilityLabel`/`Value`/`Hint`. Caller-supplied content stays verbatim. See the `add-package-string` skill.
 - **Public value enums** conform to `Sendable` (plus `Hashable`/`CaseIterable` where it makes sense) so they can be stored in state and iterated in showcase pickers.
@@ -70,7 +70,7 @@ SwiftUI only builds on Apple platforms. In a Linux container (for example a clou
 - Keep `docs/ai-integration.md` (the consumer API reference and copy-paste snippet) on the current public API names and initializer signatures.
 
 ## Coding Style & Naming Conventions
-- Follow the Swift API Design Guidelines: UpperCamelCase for types, lowerCamelCase for functions and variables, protocols named for capabilities (`SelectableMenuItem`).
+- Follow the Swift API Design Guidelines: UpperCamelCase for types, lowerCamelCase for functions and variables, protocols named for capabilities (`CarouselShelfConvertible`).
 - Prefer value semantics (`struct`, `enum`) and immutable `let` bindings; use four-space indentation and limit each file to one public type.
 - Document all public APIs with `///` comments that describe behavior, inputs, and assumptions.
 - Put every comment on its own line, including comments in documentation examples. Never use inline or trailing comments.

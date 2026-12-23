@@ -8,6 +8,10 @@ A platform-agnostic design token layer providing spacing, radius, stroke, contro
 
 ## Topics
 
+### Essentials
+
+- <doc:ThemingAndControlSizing>
+
 ### Theme
 
 - ``Theme``

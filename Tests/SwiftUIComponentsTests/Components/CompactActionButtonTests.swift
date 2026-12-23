@@ -20,16 +20,7 @@
             )
             defer { hosted.close() }
 
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                let event = try #require(
-                    NSEvent.mouseEvent(
-                        with: type, location: CGPoint(x: 100, y: 50), modifierFlags: [],
-                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: hosted.window.windowNumber,
-                        context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0
-                    ))
-                hosted.window.sendEvent(event)
-                RunLoop.current.run(until: Date().addingTimeInterval(0.05))
-            }
+            try click(at: CGPoint(x: size.width / 2, y: size.height / 2), in: hosted.window)
 
             #expect(taps == (isDisabled ? 0 : 1))
         }

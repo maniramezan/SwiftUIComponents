@@ -8,7 +8,7 @@ import SwiftUI
 ///
 /// ```swift
 /// ThemeButton("Save", isLoading: isSaving) {
-///     await save()
+///     Task { await save() }
 /// }
 ///
 /// ThemeButton("Delete", variant: .destructive) {

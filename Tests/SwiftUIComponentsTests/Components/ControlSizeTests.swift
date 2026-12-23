@@ -38,23 +38,10 @@
             defer { hosted.close() }
 
             // The button draws from 34 to 66, with its text in the middle.
-            try click(CGPoint(x: 100, y: 36), in: hosted.window)
+            try click(at: CGPoint(x: 100, y: 36), in: hosted.window)
             #expect(taps == 1)
-            try click(CGPoint(x: 100, y: 20), in: hosted.window)
+            try click(at: CGPoint(x: 100, y: 20), in: hosted.window)
             #expect(taps == 1)
-        }
-
-        private func click(_ location: CGPoint, in window: NSWindow) throws {
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                let event = try #require(
-                    NSEvent.mouseEvent(
-                        with: type, location: location, modifierFlags: [],
-                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                        context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0
-                    ))
-                window.sendEvent(event)
-                RunLoop.current.run(until: Date().addingTimeInterval(0.05))
-            }
         }
     }
 #endif

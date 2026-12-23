@@ -12,10 +12,13 @@ struct GhostLoadingDetailView: View {
 
     @State private var sweepEnabled = true
 
+    /// `nil` lets a block fill the width it is offered.
+    private var blockWidth: CGFloat? { fillsWidth ? nil : width }
+
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.twoUnits) {
-            ShowcaseSection("Block dimensions") {
-                GhostLoadingBlock(width: fillsWidth ? nil : width, height: height, cornerRadius: radius)
+            ShowcaseSection("Block dimensions (every block on this page)") {
+                GhostLoadingBlock(width: blockWidth, height: height, cornerRadius: radius)
                     .designGhostShimmer()
                     .environment(\.isGhostShimmerDisabled, !sweepEnabled)
                 Toggle("Fill available width", isOn: $fillsWidth)
@@ -45,25 +48,21 @@ struct GhostLoadingDetailView: View {
             VStack(alignment: .leading, spacing: theme.spacing.twoUnits) {
                 ShowcaseSection("Article card skeleton") {
                     VStack(alignment: .leading, spacing: theme.spacing.oneUnit) {
-                        GhostLoadingBlock(width: 120, height: 12)
-                        GhostLoadingBlock(height: 20)
-                        GhostLoadingBlock(height: 16)
-                        GhostLoadingBlock(width: 200, height: 16)
-                        GhostLoadingBlock(height: 100, cornerRadius: theme.radius.oneAndHalfUnits)
+                        GhostLoadingBlock(width: blockWidth, height: height / 2, cornerRadius: radius)
+                        GhostLoadingBlock(height: height, cornerRadius: radius)
+                        GhostLoadingBlock(height: height * 3 / 4, cornerRadius: radius)
+                        GhostLoadingBlock(width: blockWidth, height: height * 3 / 4, cornerRadius: radius)
+                        GhostLoadingBlock(height: height * 4, cornerRadius: radius)
                     }
                     .accessibilityLabel("Loading")
                 }
 
                 ShowcaseSection("Profile row skeleton") {
                     HStack(spacing: theme.spacing.oneAndHalfUnits) {
-                        GhostLoadingBlock(
-                            width: theme.spacing.sixUnits,
-                            height: theme.spacing.sixUnits,
-                            cornerRadius: theme.radius.threeUnits
-                        )
+                        GhostLoadingBlock(width: height * 2, height: height * 2, cornerRadius: radius)
                         VStack(alignment: .leading, spacing: theme.spacing.halfUnit) {
-                            GhostLoadingBlock(width: 140, height: 14)
-                            GhostLoadingBlock(width: 90, height: 12)
+                            GhostLoadingBlock(width: blockWidth, height: height * 3 / 4, cornerRadius: radius)
+                            GhostLoadingBlock(width: blockWidth, height: height / 2, cornerRadius: radius)
                         }
                     }
                     .accessibilityLabel("Loading")
