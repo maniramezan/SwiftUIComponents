@@ -570,7 +570,7 @@ struct SegmentedPickerRenderingTests {
 
         // MARK: Environment
 
-        @Test("The nearest style wins and the default is the automatic style")
+        @Test("The nearest style wins over a container's")
         func stylePrecedence() {
             let probe = PickerProbe()
             let hosted = host(
@@ -585,13 +585,24 @@ struct SegmentedPickerRenderingTests {
 
             #expect(probe.renderedStyles == ["inner", "outer"])
 
-            let unstyled = PickerProbe()
-            let defaulted = host(
-                SegmentedPicker(selection: .constant(0)) { ProbeSegments(widths: [30, 50], probe: unstyled) }
-            )
+        }
+
+        @Test("Without a style the picker draws as the automatic style")
+        func defaultStyle() throws {
+            let picker = SegmentedPicker(selection: .constant(0)) {
+                Text("One").tag(0)
+                Text("Two").tag(1)
+            }
+            let defaulted = host(picker)
             defer { defaulted.close() }
-            #expect(unstyled.renderedStyles.isEmpty)
-            #expect(unstyled.labels.count == 2)
+            let automatic = host(picker.segmentedPickerStyle(.automatic))
+            defer { automatic.close() }
+            let prominent = host(picker.segmentedPickerStyle(.prominent))
+            defer { prominent.close() }
+
+            let reference = try #require(defaulted.renderPNG())
+            #expect(!automatic.rendersDifferently(from: reference))
+            #expect(prominent.rendersDifferently(from: reference))
         }
 
         @Test("The nearest sizing and overflow win over a container's")
