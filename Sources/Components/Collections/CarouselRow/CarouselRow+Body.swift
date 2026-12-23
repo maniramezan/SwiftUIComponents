@@ -10,7 +10,7 @@ extension CarouselRow {
         explicitSpacing ?? theme.spacing.twoUnits
     }
 
-    /// The horizontal scroll view, geometry tracking, edge veil, and
+    /// The horizontal scroll view, width tracking, edge fade, and
     /// accessibility scrolling.
     ///
     /// Delegates to ``CarouselRowScrollContent``, a dedicated `View` type
@@ -27,7 +27,6 @@ extension CarouselRow {
             rowHeight: rowHeight,
             content: content,
             viewportWidth: $viewportWidth,
-            geometry: $geometry,
             scrollTarget: $scrollTarget
         )
     }
@@ -35,7 +34,7 @@ extension CarouselRow {
 
 // MARK: - Scroll content
 
-/// The horizontal scroll view, geometry tracking, edge veil, and
+/// The horizontal scroll view, width tracking, edge fade, and
 /// accessibility scrolling for a ``CarouselRow``.
 ///
 /// Extracted as its own `View` (instead of a computed property on
@@ -55,7 +54,6 @@ where Data: RandomAccessCollection, ID: Hashable, Content: View {
     let content: (Data.Element, Int) -> Content
 
     @Binding var viewportWidth: CGFloat
-    @Binding var geometry: CarouselGeometry
     @Binding var scrollTarget: ID?
 
     @Environment(\.designTheme) private var theme
@@ -63,7 +61,7 @@ where Data: RandomAccessCollection, ID: Hashable, Content: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal) {
             CarouselRowLane(
                 items: items,
                 idKeyPath: idKeyPath,
@@ -76,6 +74,7 @@ where Data: RandomAccessCollection, ID: Hashable, Content: View {
             )
             .scrollTargetLayout()
         }
+        .scrollIndicators(.hidden)
         .modifier(CarouselScrollSnappingModifier(snapping: snapping))
         .scrollPosition(id: $scrollTarget, anchor: .leading)
         .contentMargins(.horizontal, spacing, for: .scrollContent)
@@ -90,30 +89,11 @@ where Data: RandomAccessCollection, ID: Hashable, Content: View {
         .onPreferenceChange(CarouselViewportWidthKey.self) { width in
             viewportWidth = width
         }
-        .onScrollGeometryChange(for: CarouselGeometry.self) { scrollGeometry in
-            CarouselGeometry(
-                offsetX: scrollGeometry.contentOffset.x,
-                contentWidth: scrollGeometry.contentSize.width,
-                viewportWidth: scrollGeometry.containerSize.width
-            )
-        } action: { _, new in
-            geometry = new
-        }
-        .scrollEdgeVeil(
-            geometry: geometry,
-            animation: veilAnimation,
-            troughColor: theme.colors.background,
-            bandWidth: theme.spacing.fourUnits
-        )
+        .scrollEdgeFade()
         .accessibilityElement(children: .contain)
         .accessibilityScrollAction { edge in
             stepScroll(edge: edge)
         }
-    }
-
-    /// The animation used for the veil fade under the current motion settings.
-    private var veilAnimation: Animation {
-        theme.motion.animation(reducingMotion: reduceMotion)
     }
 
     /// Advances by visible columns from the native scroll target, including intrinsic-width items.
@@ -126,7 +106,9 @@ where Data: RandomAccessCollection, ID: Hashable, Content: View {
             current: current, count: ids.count, rows: rowHeight == nil ? 1 : rows,
             columns: CarouselRowMath.pageStride(sizing: sizing), direction: direction
         )
-        withAnimation(veilAnimation) { scrollTarget = ids[target] }
+        withAnimation(theme.motion.animation(reducingMotion: reduceMotion)) {
+            scrollTarget = ids[target]
+        }
     }
 
 }

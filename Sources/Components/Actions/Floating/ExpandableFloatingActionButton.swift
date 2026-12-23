@@ -219,7 +219,7 @@ private struct FloatingActionStrip<Item: Identifiable, ItemLabel: View>: View {
     let onSelect: (Item) -> Void
     let itemLabel: (Item) -> ItemLabel
     @Environment(\.layoutDirection) private var layoutDirection
-    @State private var scrollGeometry = ScrollGeometrySnapshot()
+    @Environment(\.designTheme) private var theme
 
     var body: some View {
         GeometryReader { geometry in
@@ -234,16 +234,9 @@ private struct FloatingActionStrip<Item: Identifiable, ItemLabel: View>: View {
                 }
                 .scrollIndicators(.hidden)
                 .defaultScrollAnchor(direction.scrollAnchor(edge: edge))
-                .onScrollGeometryChange(for: ScrollGeometrySnapshot.self) { value in
-                    ScrollGeometrySnapshot(
-                        offsetX: value.contentOffset.x + value.contentInsets.leading,
-                        contentWidth: value.contentSize.width,
-                        viewportWidth: value.containerSize.width
-                    )
-                } action: { _, value in
-                    scrollGeometry = value
-                }
-                .modifier(FloatingActionScrollVeil(isHorizontal: direction.isHorizontal, geometry: scrollGeometry))
+                .scrollEdgeFade(
+                    direction.isHorizontal ? .horizontal : .vertical, length: theme.spacing.twoUnits
+                )
                 .onChange(of: direction) {
                     if let first = items.first {
                         proxy.scrollTo(first.id, anchor: direction.scrollAnchor(edge: edge))
@@ -334,22 +327,6 @@ private struct FloatingActionItemLabel<Content: View>: View {
         .frame(minWidth: theme.motion.minimumHitTarget)
         .fixedSize(horizontal: false, vertical: true)
         .designCapsuleSurface(isSelected: isSelected)
-    }
-}
-
-private struct FloatingActionScrollVeil: ViewModifier {
-    let isHorizontal: Bool
-    let geometry: ScrollGeometrySnapshot
-    @Environment(\.designTheme) private var theme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        content.scrollEdgeVeil(
-            geometry: isHorizontal ? geometry : ScrollGeometrySnapshot(),
-            animation: theme.motion.animation(reducingMotion: reduceMotion),
-            troughColor: theme.colors.background,
-            bandWidth: theme.spacing.twoUnits
-        )
     }
 }
 
