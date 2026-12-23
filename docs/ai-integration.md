@@ -174,7 +174,7 @@ frameworks, and the duplicate `Bundle.module` lookup that follows kills hostless
 bundles (the xctest agent is `Bundle.main`, so the resource bundle is not found). Imports
 are unchanged either way:
 
-    .package(url: "https://github.com/maniramezan/swiftuicomponents", from: "0.10.0")
+    .package(url: "https://github.com/maniramezan/swiftuicomponents", from: "0.31.1")
     // then link the product "SwiftUIComponentsDynamic"
 
     import DesignSystem
