@@ -6,7 +6,8 @@ import SwiftUI
 /// `FlipCard` shows one of two faces at a time and animates a 3D rotation around the
 /// vertical axis when the visible face changes. Tapping the card flips it. It is one button
 /// to assistive technologies, named by the visible face, and it flips with Space or Return
-/// while it has keyboard focus. The hidden face takes no input and is not exposed.
+/// while the card itself, not a control on a face, has keyboard focus. The hidden face takes no
+/// input and is not exposed.
 ///
 /// The card works in two modes. Use ``init(initiallyFaceUp:axis:animation:front:back:)`` for a
 /// self-managing card that tracks its own flipped state — ideal for simple flashcards.
@@ -46,6 +47,7 @@ public struct FlipCard<Front: View, Back: View>: View {
     private let animationOverride: Animation?
     private let front: Front
     private let back: Back
+    @FocusState private var isFaceContentFocused: Bool
     @Environment(\.designTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -116,10 +118,14 @@ public struct FlipCard<Front: View, Back: View>: View {
             Self.flipAnimation(override: animationOverride, motion: theme.motion, reducingMotion: reduceMotion),
             value: isFaceUp.wrappedValue
         )
+        // Tracks controls inside the faces, not the card, which becomes focusable further out.
+        .focused($isFaceContentFocused)
         .contentShape(Rectangle())
         .onTapGesture(perform: flip)
         .focusable(interactions: .activate)
         .onKeyPress(keys: [.space, .return]) { _ in
+            // Key presses also arrive here on their way to a focused control on a face.
+            guard !isFaceContentFocused else { return .ignored }
             flip()
             return .handled
         }
