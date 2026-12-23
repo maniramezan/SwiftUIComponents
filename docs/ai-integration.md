@@ -282,24 +282,27 @@ Section header:
     SectionHeader(title: "Items", actionLabel: "Action", onAction: { performAction() }, titleFont: nil)
 
 Cached images:
-    CachedAsyncImage(url: imageURL, cache: imageStore) { image in
+    // inject the store once near the root with .imageCache(_:), or around a single view
+    CachedAsyncImage(url: imageURL) { image in
         image.resizable().scaledToFit()
     } placeholder: {
         ProgressView()
     }
-    CachedAsyncImage(url: imageURL) { $0.resizable().scaledToFit() } placeholder: { ProgressView() }
-        .imageCache(imageStore)
+    .imageCache(imageStore)
 
 `ImageCacheStore` is `AnyObject & Sendable`: use an actor or concurrency-safe reference type.
 Keep the store's identity stable while its contents remain authoritative. The URL and store identity
 jointly identify the request; replacing either cancels loading and clears stale displayed content.
-The store owns caching policy. Decoded images are retained only by the view for its current request.
-No decoded results are shared globally. Missing URLs or stores display the placeholder; invalid image
-bytes are evicted through `removeValue(for:)`.
+The store owns caching policy. Images are decoded off the main actor and retained only by the view for
+its current request. No decoded results are shared globally. Missing URLs or stores display the
+placeholder (a URL without a store also logs a fault); invalid image bytes are evicted through
+`removeValue(for:)`.
 
 Search:
-    SearchBar(text: $query, placeholder: "Search", isFocused: $isFocused, onSubmit: { })
+    SearchBar(text: $query, placeholder: "Search", onSubmit: { })
         .fieldAccessibilityIdentifier("search.field")
+        // Focus it like a TextField: @FocusState private var isSearching: Bool
+        .focused($isSearching)
     // Use fieldAccessibilityIdentifier, not .accessibilityIdentifier on the bar: SwiftUI copies a
     // container's identifier onto the search icon too, so a lookup would match two elements.
 
@@ -312,6 +315,8 @@ Labeled text field (title above, helper or error text below; error wins and is r
 
 Toggle:
     Toggle("Label", isOn: $isOn).toggleStyle(ThemeToggleStyle())
+    // mixed values draw the thumb in the middle; activating turns every source on
+    Toggle("All", sources: $items, isOn: \.isOn).toggleStyle(ThemeToggleStyle())
 
 Numeric input (reuse the field's binding; digits only by default):
     TextInputField("Count", text: $count)
@@ -349,6 +354,9 @@ Questionnaire (one question per page; progress bar, Back / Next / Done, optional
         onSubmit: { submitted in save(submitted) },
         onSkip: { skip() }
     )
+    // The current question is tracked by id, so inserting or reordering questions keeps the person
+    // on it; each question starts scrolled to the top. The type is generic over the custom input
+    // view (QuestionnaireView<EmptyView> without one).
     // choiceStyle: .automatic (default) | .bullets | .checkmarks | .chips.
     // Automatic uses separate bullet rows for single/boolean and checkmark rows for multiple choice.
     // Styles change presentation; kind determines single versus multiple selection.
@@ -387,7 +395,8 @@ Avatar (circular; image, else initials of `name`, else a person symbol; VoiceOve
     // sizes: .small | .medium | .large
     AvatarView(name: member.name, image: photo, size: .large)
 
-Linear progress (a ProgressViewStyle; nil fractionCompleted sweeps, static under Reduce Motion):
+Linear progress (a ProgressViewStyle; nil fractionCompleted sweeps; under Reduce Motion it pulses
+in the middle of the track instead):
     ProgressView("Uploading", value: sent, total: size)
         .progressViewStyle(ThemeProgressViewStyle())
     ProgressView().progressViewStyle(ThemeProgressViewStyle(tint: theme.colors.success))
@@ -416,7 +425,7 @@ ships no conformances for Int/String — wrap them in your own type):
     // Force a wheel sheet even for short lists on iOS/Mac Catalyst; macOS uses a native dropdown.
     MenuPicker(items: allItems, currentValue: $selected, preferredStyle: .wheel)
 
-Selection list (for `.sheet`/drawer or inline; single- or multiple-choice; rows are a SelectionNode<ID> tree — leaf nodes select on tap, parent nodes expand inline to reveal children; node has id, title, optional subtitle/leadingGlyph, children; controlled + content-only — you present it and update selection/dismiss in the callback; isSearchable filters both levels, case-insensitive):
+Selection list (for `.sheet`/drawer or inline; single- or multiple-choice; rows are a SelectionNode<ID> tree of any depth — leaf nodes select on tap, parent nodes expand inline to reveal children and summarize the selected ones; node has id, title, optional subtitle/leadingGlyph, children; controlled + content-only — you present it and update selection/dismiss in the callback; isSearchable filters every level, case-insensitive):
     let nodes: [SelectionNode<String>] = [
         .init(id: "water", title: "Water"),
         .init(id: "fruit", title: "Fruit", children: [
@@ -556,8 +565,9 @@ Toast (transient overlay; roles: .info | .success | .warning | .error):
     .toast(isPresented: $showToast) { ToastView("Custom", role: .info) }
     // Apply .toast to a full-bleed parent (it anchors an overlay); top/bottom placement is safe-area-aware; honors Reduce Motion; swipe-to-dismiss always on.
     // A11y: announces to VoiceOver on appear and supports the escape (two-finger scrub) gesture to dismiss.
-    // Changing duration restarts the timer; adding an action cancels any pending timer.
-    // Replacing the message alone keeps the current deadline.
+    // Replacing a visible toast (message, role, icon) restarts its timer; a new message or role
+    // is announced again. Changing duration restarts the timer; adding an action cancels it.
+    // Custom content is not tracked: replacing it keeps the deadline and announces nothing.
 
 Async state container:
     AsyncContentView(state: profileState) { profile in
@@ -602,7 +612,10 @@ Assistant conversation UI (streaming chat feature: quick-action chips + turn log
     .chipAccessibilityIdentifier { "assistant.chip.\($0.id)" }
     // Message field + send; add voiceInput for a mic that becomes stop + level ring while listening.
     // Write the live transcript into `draft`; the composer never clears it, so do that in onSend.
-    ChatComposer(text: $draft, prompt: "Message", isEnabled: !isBusy) { send(draft); draft = "" }
+    ChatComposer(text: $draft, prompt: "Message") { send(draft); draft = "" }
+        // blocks send and mic while the field stays editable, e.g. during a streaming reply
+        .sendDisabled(isBusy)
+    // .disabled(true) disables the whole composer; an active recording can still be stopped
     ChatComposer(
         text: $draft,
         voiceInput: ChatComposerVoiceInput(

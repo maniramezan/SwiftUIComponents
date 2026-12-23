@@ -6,7 +6,6 @@ struct CachedAsyncImageDetailView: View {
     @State private var source = "first"
     @State private var usesCache = true
     @State private var usesAlternateStore = false
-    @State private var usesExplicitStore = false
     @State private var side = 100.0
     @State private var firstStore = ShowcaseImageStore(symbol: "star.fill")
     @State private var secondStore = ShowcaseImageStore(symbol: "circle.fill")
@@ -17,8 +16,6 @@ struct CachedAsyncImageDetailView: View {
             ShowcaseSection("Image") {
                 ShowcaseCachedImage(
                     url: source == "none" ? nil : URL(string: "https://example.com/\(source)"),
-                    store: usesAlternateStore ? secondStore : firstStore,
-                    explicit: usesExplicitStore
                 )
                 .environment(\.imageCache, usesCache ? (usesAlternateStore ? secondStore : firstStore) : nil)
                 .frame(width: side, height: side)
@@ -32,7 +29,6 @@ struct CachedAsyncImageDetailView: View {
                     Text("No URL").tag("none")
                 }
                 Toggle("Provide environment store", isOn: $usesCache)
-                Toggle("Use explicit store", isOn: $usesExplicitStore)
                 Toggle("Replace store at the same URL", isOn: $usesAlternateStore)
                 LabeledContent("Size") { Slider(value: $side, in: 44...200) }
                 Text("Images are generated locally; loading simulates a short delay.")
@@ -44,22 +40,12 @@ struct CachedAsyncImageDetailView: View {
 
 private struct ShowcaseCachedImage: View {
     let url: URL?
-    let store: ShowcaseImageStore
-    let explicit: Bool
 
     var body: some View {
-        if explicit {
-            CachedAsyncImage(url: url, cache: store) {
-                $0.resizable().scaledToFit()
-            } placeholder: {
-                ProgressView()
-            }
-        } else {
-            CachedAsyncImage(url: url) {
-                $0.resizable().scaledToFit()
-            } placeholder: {
-                ProgressView()
-            }
+        CachedAsyncImage(url: url) {
+            $0.resizable().scaledToFit()
+        } placeholder: {
+            ProgressView()
         }
     }
 }

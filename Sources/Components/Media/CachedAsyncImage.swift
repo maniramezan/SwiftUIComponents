@@ -1,19 +1,21 @@
 import DesignSystem
+import ImageIO
 import OSLog
 import SwiftUI
 
 #if canImport(UIKit)
     import UIKit
-    private typealias PlatformImage = UIImage
 #elseif canImport(AppKit)
     import AppKit
-    private typealias PlatformImage = NSImage
 #endif
 
-/// Loads an image from a URL through any `ImageCacheStore`, decodes it once,
-/// and re-uses the decoded result across re-renders.
+/// Loads an image from a URL through the environment's `ImageCacheStore`, decodes it once
+/// off the main actor, and re-uses the decoded result across re-renders.
 ///
-/// The supplied store owns caching policy. The view retains only its current decoded
+/// Inject the store with `.imageCache(_:)`, once near the root or around a single view.
+/// Without one, a view with a URL logs a fault and keeps its placeholder.
+///
+/// The store owns caching policy. The view retains only its current decoded
 /// image; it never shares decoded results between stores. A request consists of the
 /// URL and the store's reference identity. Replacing either restarts loading.
 ///
@@ -22,14 +24,6 @@ import SwiftUI
 /// load.
 ///
 /// ```swift
-/// // Option 1: Explicit cache parameter
-/// CachedAsyncImage(url: profile.avatarURL, cache: myCache) { image in
-///     image.resizable().scaledToFill()
-/// } placeholder: {
-///     Color.gray.opacity(0.2)
-/// }
-///
-/// // Option 2: Inject cache once at the root and omit the parameter
 /// ContentView()
 ///     .imageCache(MyAppImageCache.shared)
 ///
@@ -44,64 +38,33 @@ import SwiftUI
 public struct CachedAsyncImage<Content: View, Placeholder: View>: View {
 
     private let url: URL?
-    private let explicitCache: (any ImageCacheStore)?
     @ViewBuilder private let content: (Image) -> Content
     @ViewBuilder private let placeholder: () -> Placeholder
 
     @State private var loader = CachedImageLoader()
-    @Environment(\.imageCache) private var environmentCache
+    @Environment(\.imageCache) private var cache
 
-    private var resolvedCache: (any ImageCacheStore)? {
-        explicitCache ?? environmentCache
-    }
-
-    /// Creates a cached async image view with an explicit cache.
+    /// Creates a cached async image view that loads through the environment's cache.
     ///
     /// - Parameters:
     ///   - url: The image URL. Pass `nil` to leave the placeholder showing
     ///     without starting a load.
-    ///   - cache: The byte-level cache that will fetch and store the image
-    ///     data on the caller's behalf.
     ///   - content: Builder invoked with the decoded `Image` once available.
     ///     Apply `resizable()`, `scaledToFill()`, and any other styling here.
     ///   - placeholder: Builder invoked while the image is unavailable
     ///     (either still loading, or the URL was `nil`).
     public init(
         url: URL?,
-        cache: any ImageCacheStore,
         @ViewBuilder content: @escaping (Image) -> Content,
         @ViewBuilder placeholder: @escaping () -> Placeholder
     ) {
         self.url = url
-        self.explicitCache = cache
-        self.content = content
-        self.placeholder = placeholder
-    }
-
-    /// Creates a cached async image view using the environment cache.
-    ///
-    /// Requires that an `ImageCacheStore` has been injected into the
-    /// environment via `.imageCache(_:)` on an ancestor view. If no cache is
-    /// available, the placeholder is shown permanently.
-    ///
-    /// - Parameters:
-    ///   - url: The image URL. Pass `nil` to leave the placeholder showing.
-    ///   - content: Builder invoked with the decoded `Image` once available.
-    ///   - placeholder: Builder invoked while the image is unavailable.
-    public init(
-        url: URL?,
-        @ViewBuilder content: @escaping (Image) -> Content,
-        @ViewBuilder placeholder: @escaping () -> Placeholder
-    ) {
-        self.url = url
-        self.explicitCache = nil
         self.content = content
         self.placeholder = placeholder
     }
 
     /// Displays the current request's decoded image or its placeholder.
     public var body: some View {
-        let cache = resolvedCache
         let request = CachedImageRequest(url: url, cache: cache)
         Group {
             if loader.request == request, let image = loader.image {
@@ -140,16 +103,22 @@ final class CachedImageLoader {
         request = incoming
         store = cache
         image = nil
-        guard let url, let cache else { return }
+        guard let url else { return }
+        guard let cache else {
+            Self.logger.fault("CachedAsyncImage has a URL but no image cache; apply imageCache(_:) above it")
+            return
+        }
         do {
             let data = try await cache.imageData(for: url)
             guard !Task.isCancelled, request == incoming else { return }
-            guard let decoded = PlatformImage(data: data) else {
+            let decoded = await CachedImageDecoder.decode(data)
+            guard !Task.isCancelled, request == incoming else { return }
+            guard let decoded else {
                 try? await cache.removeValue(for: url)
                 Self.logger.error("Cached image data could not decode")
                 return
             }
-            image = Image(platformImage: decoded)
+            image = decoded
         } catch is CancellationError {
             return
         } catch {
@@ -159,14 +128,49 @@ final class CachedImageLoader {
     }
 }
 
-// MARK: - Platform image bridging
+// MARK: - Decoding
 
-extension Image {
-    fileprivate init(platformImage: PlatformImage) {
+/// Turns image bytes into a ready-to-draw `Image` away from the main actor, so a large image
+/// doesn't stall scrolling when it arrives.
+enum CachedImageDecoder {
+    /// Decodes `data`, or returns `nil` when it isn't an image.
+    ///
+    /// - Parameters:
+    ///   - data: The encoded image bytes.
+    ///   - onDecode: Called on the thread that decoded, for tests.
+    nonisolated static func decode(_ data: Data, onDecode: @Sendable () -> Void = {}) async -> Image? {
         #if canImport(UIKit)
-            self.init(uiImage: platformImage)
-        #elseif canImport(AppKit)
-            self.init(nsImage: platformImage)
+            guard let image = UIImage(data: data) else { return nil }
+            // `UIImage(data:)` defers decoding to the first draw, which happens on the main thread.
+            let prepared = await image.byPreparingForDisplay() ?? image
+            onDecode()
+            return Image(uiImage: prepared)
+        #else
+            guard let image = NSImage(data: data) else { return nil }
+            let decoded = decodedImage(from: data, matching: image)
+            onDecode()
+            return Image(nsImage: decoded ?? image)
         #endif
     }
+
+    #if !canImport(UIKit)
+        /// A copy of `image` with its pixels already decoded, keeping its size in points. `nil` for
+        /// formats ImageIO can't rasterize, which AppKit then draws itself.
+        nonisolated private static func decodedImage(from data: Data, matching image: NSImage) -> NSImage? {
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true,
+            ]
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                let pixels = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+            else { return nil }
+            var size = image.size
+            // The pixels are upright; swap the reported size if it describes the stored orientation.
+            if (size.width > size.height) != (pixels.width > pixels.height) {
+                size = NSSize(width: size.height, height: size.width)
+            }
+            return NSImage(cgImage: pixels, size: size)
+        }
+    #endif
 }

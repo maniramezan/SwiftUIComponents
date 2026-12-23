@@ -76,6 +76,9 @@ Filter a numeric field with `numericInput(text:allowsDecimal:allowsNegative:)`; 
 
 ### Selection
 
+``SelectionListView`` renders a ``SelectionNode`` tree of any depth: parents expand inline,
+search filters every level, and a parent summarizes the selected rows below it.
+
 - ``MenuPicker``
 - ``MenuPickerItem``
 - ``MenuPicker/PresentationStyle``
@@ -221,9 +224,10 @@ keeps view initialization cheap; pending preparation displays the current source
 
 ### Media
 
-``CachedAsyncImage`` identifies requests by URL and the reference identity of the injected
-`DesignSystem.ImageCacheStore`. The store owns caching policy; the view retains only its current
-decoded result. Changing the URL or store cancels the previous request and replaces stale content
+``CachedAsyncImage`` identifies requests by URL and the reference identity of the
+`DesignSystem.ImageCacheStore` injected with `.imageCache(_:)`. The store owns caching policy; the
+view decodes off the main actor and retains only its current decoded result. A URL without a store
+logs a fault and keeps the placeholder. Changing the URL or store cancels the previous request and replaces stale content
 with the placeholder. Cache stores must be actors or concurrency-safe reference types.
 
 

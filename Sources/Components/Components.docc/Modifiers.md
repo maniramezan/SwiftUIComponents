@@ -103,8 +103,9 @@ DesignText("Section", slot: .headlineSemibold)
 - term `toast(_:role:isPresented:edge:duration:action:)` and `toast(isPresented:content:)`:
   Presents a transient ``ToastView`` over a full-bleed parent. Top/bottom
   placement is safe-area-aware, honours Reduce Motion, and swipe-to-dismiss is
-  always on. Changing duration restarts its deadline; adding an action cancels a pending timer.
-  Changing the message alone keeps the current deadline.
+  always on. Replacing a visible message toast restarts its deadline and announces the new
+  message or role; changing duration also restarts it, and adding an action cancels a pending
+  timer. Custom content is not tracked, so replacing it keeps the current deadline.
 
 ```swift
 VStack {

@@ -11,53 +11,54 @@ struct ToastDetailView: View {
     @Environment(\.designTheme) private var theme
 
     @State private var message = "Message"
-    @State private var role = 0
+    @State private var role = ToastRole.info
     @State private var top = false
     @State private var seconds = 3.0
     @State private var action = false
     @State private var customIcon = false
-    @State private var playground = false
-    @State private var showBottom = false
-    @State private var showTop = false
-    @State private var showPersistent = false
+    @State private var isPresented = false
     @State private var undoCount = 0
+    @State private var replacements = 0
+
+    private var toastAction: ToastAction? {
+        action ? ToastAction("Undo") { undoCount += 1 } : nil
+    }
+
+    private var systemImage: String? {
+        customIcon ? "star" : nil
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: theme.spacing.twoUnits) {
-                ShowcaseSection("Playground") {
+                ShowcaseSection("Controls") {
                     ShowcaseTextField("Message", text: $message)
                     ShowcasePicker("Role", selection: $role) {
-                        Text("Information").tag(0)
-                        Text("Success").tag(1)
-                        Text("Warning").tag(2)
-                        Text("Error").tag(3)
+                        Text("Information").tag(ToastRole.info)
+                        Text("Success").tag(ToastRole.success)
+                        Text("Warning").tag(ToastRole.warning)
+                        Text("Error").tag(ToastRole.error)
                     }
                     Toggle("Top edge", isOn: $top)
                     Toggle("Action makes the toast persistent", isOn: $action)
                     Toggle("Custom icon", isOn: $customIcon)
                     LabeledContent("Duration") { Slider(value: $seconds, in: 1...10) }
-                    Button("Present") { playground = true }
                 }
 
-                ShowcaseSection("Roles") {
-                    VStack(spacing: theme.spacing.oneUnit) {
-                        ToastView("New version available", role: .info)
-                        ToastView("Saved to your library", role: .success)
-                        ToastView("Battery is low", role: .warning)
-                        ToastView("Upload failed", role: .error, systemImage: "wifi.slash")
-                    }
-                }
-
-                ShowcaseSection("With action") {
-                    ToastView("Item deleted", role: .info, action: .init("Undo") {})
+                ShowcaseSection("Card") {
+                    ToastView(message, role: role, systemImage: systemImage, action: toastAction)
                 }
 
                 ShowcaseSection("Presentation") {
                     VStack(spacing: theme.spacing.oneUnit) {
-                        ThemeButton("Show bottom toast (auto-dismiss)") { showBottom = true }
-                        ThemeButton("Show top toast (auto-dismiss)", role: .secondary) { showTop = true }
-                        ThemeButton("Show persistent toast with Undo", role: .secondary) { showPersistent = true }
+                        ThemeButton("Present") { isPresented = true }
+                        ThemeButton("Replace the message", role: .secondary) {
+                            replacements += 1
+                            message = "Replacement \(replacements)"
+                            isPresented = true
+                        }
+                        Text("Replacing a visible toast restarts its timer and announces the new message.")
+                            .designTextStyle(.secondary)
                         Text("Undo tapped \(undoCount) time(s)")
                             .designTextStyle(.secondary)
                     }
@@ -66,22 +67,11 @@ struct ToastDetailView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
         }
-        // Applied outside the ScrollView so the overlays anchor to the visible
+        // Applied outside the ScrollView so the overlay anchors to the visible
         // detail pane instead of the bottom of the scroll content.
         .toast(
-            message, role: [ToastRole.info, .success, .warning, .error][role],
-            systemImage: customIcon ? "star" : nil, isPresented: $playground,
-            edge: top ? .top : .bottom, duration: .seconds(seconds),
-            action: action ? ToastAction("Action", handler: { undoCount += 1 }) : nil
-        )
-        .toast("Saved to your library", role: .success, isPresented: $showBottom)
-        .toast("New version available", role: .info, isPresented: $showTop, edge: .top)
-        .toast(
-            "Item deleted",
-            role: .warning,
-            isPresented: $showPersistent,
-            duration: nil,
-            action: .init("Undo") { undoCount += 1 }
+            message, role: role, systemImage: systemImage, isPresented: $isPresented,
+            edge: top ? .top : .bottom, duration: .seconds(seconds), action: toastAction
         )
     }
 }

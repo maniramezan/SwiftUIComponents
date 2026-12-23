@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 
 /// A themed selection list presented inside a sheet or drawer, with optional inline
-/// search and two-level disclosure. Supports both single-choice and multiple-choice
+/// search and nested disclosure. Supports both single-choice and multiple-choice
 /// selection.
 ///
 /// Present it yourself with `.sheet` so you control detents, drag indicators, and
@@ -10,7 +10,7 @@ import SwiftUI
 /// selectable, while parent nodes expand inline to reveal their children. The view
 /// is **controlled** — it reflects the selection you pass in and reports taps through a
 /// callback; it never mutates selection or dismisses itself. Selected rows show a
-/// checkmark, and a collapsed parent lists its selected children as its subtitle.
+/// checkmark, and a parent lists the selected rows below it as its subtitle.
 ///
 /// To embed the same list inside your own screen (without the surrounding navigation
 /// chrome and dismiss button), use ``SelectionListContentView`` directly.
@@ -43,7 +43,7 @@ public struct SelectionListView<ID: Hashable>: View {
     ///   - title: Navigation title shown at the top of the view.
     ///   - nodes: The root nodes to display. Leaves select directly; parents expand inline.
     ///   - selectedID: Identifier of the currently selected leaf or child, marked with a checkmark. Pass `nil` for no selection.
-    ///   - isSearchable: When `true`, shows an inline search field that filters across both levels. Defaults to `false`.
+    ///   - isSearchable: When `true`, shows an inline search field that filters every level. Defaults to `false`.
     ///   - searchPlaceholder: Hint shown in the search field when it is empty. When `nil` (the default), a localized "Search" is shown.
     ///   - onSelect: Closure invoked with the chosen leaf or child identifier. Replace the selection and perform your own dismissal here.
     public init(
@@ -69,7 +69,7 @@ public struct SelectionListView<ID: Hashable>: View {
     ///   - title: Navigation title shown at the top of the view.
     ///   - nodes: The root nodes to display. Leaves select directly; parents expand inline.
     ///   - selectedIDs: Identifiers of the currently selected leaves or children, each marked with a checkmark.
-    ///   - isSearchable: When `true`, shows an inline search field that filters across both levels. Defaults to `false`.
+    ///   - isSearchable: When `true`, shows an inline search field that filters every level. Defaults to `false`.
     ///   - searchPlaceholder: Hint shown in the search field when it is empty. When `nil` (the default), a localized "Search" is shown.
     ///   - onToggle: Closure invoked with the tapped leaf or child identifier. Toggle its membership in your selection; the view stays open.
     public init(
@@ -106,7 +106,7 @@ public struct SelectionListView<ID: Hashable>: View {
     /// can find a row without matching its localized title.
     ///
     /// The closure is called with the identifier of every row: leaves, expandable parents and
-    /// the children inside them.
+    /// every node inside them.
     ///
     /// - Parameter identifier: Returns a stable identifier for the row with that node
     ///   identifier, or `nil` to leave that row without one, which is also the default.

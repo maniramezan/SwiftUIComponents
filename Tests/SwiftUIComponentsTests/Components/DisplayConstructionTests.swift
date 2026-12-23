@@ -22,12 +22,12 @@ func displayComponentsAreConstructible() {
     _ = SectionHeader(title: "Recent Items", actionLabel: "See All") {}
     _ = AttributedString(markdownOrPlainText: "**Bold** text")
     _ = AttributedString(markdownOrPlainText: "Plain text")
-    _ = CachedAsyncImage(url: URL(string: "https://example.com/a.png"), cache: StubCache()) {
-        image in
+    _ = CachedAsyncImage(url: URL(string: "https://example.com/a.png")) { image in
         image
     } placeholder: {
         Color.gray
     }
+    .imageCache(StubCache())
 }
 
 private actor StubCache: ImageCacheStore {

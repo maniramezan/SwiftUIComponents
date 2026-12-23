@@ -36,6 +36,18 @@ struct CachedAsyncImageTests {
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5N8AAAAASUVORK5CYII=")
         ?? Data()
 
+    @Test("Images are decoded off the main thread")
+    func decodesOffMainThread() async {
+        await confirmation { decoded in
+            let image = await CachedImageDecoder.decode(Self.png) {
+                #expect(!Thread.isMainThread)
+                decoded()
+            }
+            #expect(image != nil)
+        }
+        #expect(await CachedImageDecoder.decode(Data()) == nil)
+    }
+
     @Test("The production loader decodes once per current request and isolates stores")
     func storeIdentity() async throws {
         let url = try #require(URL(string: "https://example.com/image.png"))
