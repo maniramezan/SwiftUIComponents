@@ -138,11 +138,9 @@ enum TitledPageViewMath {
         // Each page is as wide as the container, which leaves out content insets such as a safe area.
         let pageWidth = geometry.containerSize.width
         guard pageWidth > 0 else { return 0 }
-        // The first page rests one leading inset before the content. In right-to-left layouts the
-        // reported offset is also too large by the total inset; see `ScrollLayoutMath.edgeOverflow`.
-        let insets = geometry.contentInsets
-        let restingOffset = layoutDirection == .rightToLeft ? insets.trailing : -insets.leading
-        return (geometry.contentOffset.x - restingOffset) / pageWidth
+        // The first page rests one leading inset before the content.
+        let offset = ScrollLayoutMath.contentOffset(in: geometry, axis: .horizontal, layoutDirection: layoutDirection)
+        return (offset + geometry.contentInsets.leading) / pageWidth
     }
 
     /// The offset of the bar indicator's thumb, which reaches the end of its travel on the last page.
