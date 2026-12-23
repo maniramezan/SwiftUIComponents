@@ -4,8 +4,9 @@ import SwiftUI
 /// A two-sided card that flips between a front and back face, for flashcard-style UI.
 ///
 /// `FlipCard` shows one of two faces at a time and animates a 3D rotation around the
-/// vertical axis when the visible face changes. Tapping the card flips it, and VoiceOver
-/// users get an equivalent "Flip" custom action.
+/// vertical axis when the visible face changes. Tapping the card flips it. It is one button
+/// to assistive technologies, named by the visible face, and it flips with Space or Return
+/// while it has keyboard focus. The hidden face takes no input and is not exposed.
 ///
 /// The card works in two modes. Use ``init(initiallyFaceUp:axis:animation:front:back:)`` for a
 /// self-managing card that tracks its own flipped state — ideal for simple flashcards.
@@ -36,7 +37,8 @@ import SwiftUI
 /// The flip animation defaults to the active theme's `motion.standardAnimation`. Pass an
 /// `animation:` to override the timing for a single card (e.g. `.spring(duration: 0.5)`).
 ///
-/// Under Reduce Motion the 3D rotation is replaced by a cross-fade between the two faces.
+/// Under Reduce Motion the 3D rotation, and any `animation:` override, is replaced by a short
+/// cross-fade between the two faces.
 public struct FlipCard<Front: View, Back: View>: View {
     @State private var internalIsFaceUp: Bool
     private let externalIsFaceUp: Binding<Bool>?
@@ -55,7 +57,7 @@ public struct FlipCard<Front: View, Back: View>: View {
     ///     the default — faces sweep left/right) or its horizontal axis
     ///     (``FlipAxis/vertical`` — faces sweep top/bottom).
     ///   - animation: The animation used for the flip. When `nil` (the default) the active
-    ///     theme's `motion.standardAnimation` is used.
+    ///     theme's `motion.standardAnimation` is used. Ignored under Reduce Motion.
     ///   - front: The content of the front face.
     ///   - back: The content of the back face.
     public init(
@@ -81,7 +83,7 @@ public struct FlipCard<Front: View, Back: View>: View {
     ///     the default — faces sweep left/right) or its horizontal axis
     ///     (``FlipAxis/vertical`` — faces sweep top/bottom).
     ///   - animation: The animation used for the flip. When `nil` (the default) the active
-    ///     theme's `motion.standardAnimation` is used.
+    ///     theme's `motion.standardAnimation` is used. Ignored under Reduce Motion.
     ///   - front: The content of the front face.
     ///   - back: The content of the back face.
     public init(
@@ -101,25 +103,35 @@ public struct FlipCard<Front: View, Back: View>: View {
 
     public var body: some View {
         let isFaceUp = externalIsFaceUp ?? $internalIsFaceUp
+        let flip = { isFaceUp.wrappedValue.toggle() }
         ZStack {
-            FlipCardFace(content: front)
-                .opacity(isFaceUp.wrappedValue ? 1 : 0)
-                .accessibilityHidden(!isFaceUp.wrappedValue)
-            FlipCardFace(content: back)
+            FlipCardFace(content: front, isVisible: isFaceUp.wrappedValue)
+            FlipCardFace(content: back, isVisible: !isFaceUp.wrappedValue)
                 // Pre-rotate the back face so its content reads correctly once the
                 // container has rotated 180°.
                 .rotation3DEffect(reduceMotion ? .zero : .degrees(180), axis: flipAxis)
-                .opacity(isFaceUp.wrappedValue ? 0 : 1)
-                .accessibilityHidden(isFaceUp.wrappedValue)
         }
         .rotation3DEffect(reduceMotion ? .zero : .degrees(isFaceUp.wrappedValue ? 0 : 180), axis: flipAxis)
-        .animation(animationOverride ?? theme.motion.standardAnimation, value: isFaceUp.wrappedValue)
+        .animation(
+            Self.flipAnimation(override: animationOverride, motion: theme.motion, reducingMotion: reduceMotion),
+            value: isFaceUp.wrappedValue
+        )
         .contentShape(Rectangle())
-        .onTapGesture { isFaceUp.wrappedValue.toggle() }
-        .accessibilityElement(children: .contain)
+        .onTapGesture(perform: flip)
+        .focusable(interactions: .activate)
+        .onKeyPress(keys: [.space, .return]) { _ in
+            flip()
+            return .handled
+        }
+        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityHint(Text(Strings.FlipCard.flipHint))
-        .accessibilityAction(named: Text(Strings.FlipCard.flipAction)) { isFaceUp.wrappedValue.toggle() }
+        .accessibilityAction(.default, flip)
+        .accessibilityAction(named: Text(Strings.FlipCard.flipAction), flip)
+    }
+
+    static func flipAnimation(override: Animation?, motion: any Motion, reducingMotion: Bool) -> Animation {
+        reducingMotion ? motion.reducedMotionAnimation : override ?? motion.standardAnimation
     }
 
     private var flipAxis: (x: CGFloat, y: CGFloat, z: CGFloat) {
@@ -137,6 +149,7 @@ public struct FlipCard<Front: View, Back: View>: View {
 /// so SwiftUI can diff and update each face independently.
 private struct FlipCardFace<Content: View>: View {
     let content: Content
+    let isVisible: Bool
 
     @Environment(\.designTheme) private var theme
 
@@ -145,6 +158,10 @@ private struct FlipCardFace<Content: View>: View {
             .padding(theme.spacing.twoUnits)
             .frame(maxWidth: .infinity)
             .designCardSurface()
+            .opacity(isVisible ? 1 : 0)
+            .allowsHitTesting(isVisible)
+            .disabled(!isVisible)
+            .accessibilityHidden(!isVisible)
     }
 }
 

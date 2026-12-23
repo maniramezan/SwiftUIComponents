@@ -67,6 +67,16 @@ func customFontFamilyFlowsThroughSlot() {
     }
 }
 
+@Test(
+    "Every text role is set in one rung of the type scale",
+    arguments: [
+        (TextRole.title, TypographySlot.title2), (.headline, .headline), (.body, .body),
+        (.secondary, .footnote), (.caption, .caption), (.error, .footnote),
+    ])
+func textRoleSlot(role: TextRole, slot: TypographySlot) {
+    #expect(role.slot == slot)
+}
+
 @MainActor
 private func expectedFont(for slot: TypographySlot, in typography: some Typography) -> Font {
     switch slot {

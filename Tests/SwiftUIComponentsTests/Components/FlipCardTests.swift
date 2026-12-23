@@ -1,3 +1,4 @@
+import DesignSystem
 import SwiftUI
 import Testing
 
@@ -98,6 +99,25 @@ struct FlipCardTests {
 
         isFaceUp = true
         #expect(binding.wrappedValue == true)
+    }
+
+    // MARK: - Animation
+
+    @Test("Reduce Motion replaces the theme's flip and any override with the reduced animation")
+    func reducedMotionAnimation() {
+        let motion = DefaultMotion(
+            standardAnimation: .linear(duration: 1), reducedMotionAnimation: .linear(duration: 2))
+        let override = Animation.spring(duration: 3)
+
+        for candidate in [override, nil] {
+            let reduced = FlipCard<Text, Text>.flipAnimation(override: candidate, motion: motion, reducingMotion: true)
+            #expect(reduced == motion.reducedMotionAnimation)
+        }
+        #expect(
+            FlipCard<Text, Text>.flipAnimation(override: nil, motion: motion, reducingMotion: false)
+                == .linear(duration: 1))
+        #expect(
+            FlipCard<Text, Text>.flipAnimation(override: override, motion: motion, reducingMotion: false) == override)
     }
 
     // MARK: - FlipAxis

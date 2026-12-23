@@ -77,13 +77,15 @@ private enum TypingIndicatorStyle: String, CaseIterable, Identifiable {
 private enum ResponseStyle: String, CaseIterable, Identifiable {
     /// A one-line reply rendered as plain markdown by ``ChatBubbleView``.
     case plain = "Plain"
+    /// A reply with paragraphs, lists and a code block, rendered by ``ChatBubbleView``.
+    case markdown = "Markdown"
     /// A `## `-headed reply rendered as titled sections.
     case structured = "Structured"
     /// Bare leading labels promoted into headings via `autoPromotingHeadings`.
     case bareLabels = "Bare labels"
     var id: String { rawValue }
 
-    var isStructured: Bool { self != .plain }
+    var isStructured: Bool { self == .structured || self == .bareLabels }
 }
 
 /// The `contentLayoutDirection` passed to every bubble — the direction the
@@ -178,6 +180,19 @@ private struct ChatPlayground: View {
         ## Details
         - The first supporting point.
         - The second supporting point.
+        """
+
+    private static let markdownResponse = """
+        A first paragraph with **bold** and `inline code`.
+
+        1. An ordered item.
+        2. Another ordered item.
+            - A nested bullet.
+
+        ```
+        let first = 1
+        let second = 2
+        ```
         """
 
     private static let bareLabelResponse =
@@ -377,6 +392,7 @@ private struct ChatPlayground: View {
     private var responseText: String {
         switch responseStyle {
         case .plain: Self.sampleResponses.randomElement() ?? "Got it."
+        case .markdown: Self.markdownResponse
         case .structured: Self.structuredResponse
         case .bareLabels: Self.bareLabelResponse
         }
