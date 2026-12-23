@@ -48,11 +48,10 @@ struct ToolbarButtonsDetailView: View {
                         DismissToolbarButton { finish(with: "Dismiss") }
                             .accessibilityIdentifier(identifier("dismiss"))
                             .accessibilityHint(dismissHint.isEmpty ? nil : dismissHint)
-                        ConfirmToolbarButton(
-                            systemImage: systemImage,
-                            accessibilityLabel: confirmLabel,
-                            isDisabled: isConfirmDisabled
-                        ) { finish(with: "Confirm") }
+                        ConfirmToolbarButton(systemImage: systemImage, accessibilityLabel: confirmLabel) {
+                            finish(with: "Confirm")
+                        }
+                        .disabled(isConfirmDisabled)
                         .accessibilityIdentifier(identifier("confirm"))
                         .accessibilityHint(confirmHint.isEmpty ? nil : confirmHint)
                     }
