@@ -1,3 +1,4 @@
+import DesignSystem
 import SwiftUI
 import TestCommonsUI
 import Testing
@@ -60,6 +61,27 @@ struct ThemeToggleStyleTests {
                 return try #require(host.renderPNG())
             }
             #expect(Set(renders).count == 3)
+        }
+
+        @Test("the thumb stands out from the track in every state of a dark theme", arguments: [false, true])
+        func thumbContrast(isOn: Bool) throws {
+            // Dark text on a bright accent, and an off track as dark as that text.
+            let theme = DefaultTheme(colors: ProbeColors())
+            let host = HostedView(
+                Toggle(isOn: .constant(isOn)) { EmptyView() }
+                    .toggleStyle(ThemeToggleStyle())
+                    .background(Color.black)
+                    .designTheme(theme),
+                size: CGSize(width: 100, height: 32), scale: 1
+            )
+            defer { host.close() }
+            _ = host.waitForStableRender()
+            let png = try #require(host.renderPNG())
+            let bitmap = try #require(NSBitmapImageRep(data: png))
+            // The thumb is a 24-point circle at one end of the 52-point track.
+            let thumb = try #require(bitmap.colorAt(x: isOn ? 84 : 64, y: 16)?.usingColorSpace(.sRGB))
+            let track = try #require(bitmap.colorAt(x: isOn ? 64 : 84, y: 16)?.usingColorSpace(.sRGB))
+            #expect(abs(thumb.redComponent - track.redComponent) > 0.5)
         }
 
         @Test("activating a mixed toggle turns every source on")

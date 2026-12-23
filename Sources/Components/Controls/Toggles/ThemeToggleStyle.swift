@@ -101,7 +101,8 @@ private struct ThemeToggleCapsule: View {
             .frame(width: theme.spacing.sixUnits + theme.spacing.halfUnit, height: theme.spacing.fourUnits)
             .overlay(alignment: state.thumbAlignment) {
                 Circle()
-                    .fill(theme.colors.onPrimary)
+                    // `onPrimary` is only sure to stand out from `primary`, which fills the track while on.
+                    .fill(state == .off ? theme.colors.onOverlay : theme.colors.onPrimary)
                     .shadow(
                         color: theme.colors.shadow.opacity(0.18),
                         radius: theme.stroke.thin,
