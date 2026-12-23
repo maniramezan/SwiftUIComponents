@@ -69,12 +69,12 @@ public struct SearchBar: View {
                         .foregroundStyle(theme.colors.textTertiary)
                 }
                 .buttonStyle(.plain)
-                .frame(minWidth: theme.motion.minimumHitTarget, minHeight: theme.motion.minimumHitTarget)
+                .frame(minWidth: theme.controls.minimumHitTarget, minHeight: theme.controls.minimumHitTarget)
                 .accessibilityLabel(Text(Strings.Search.clearButton))
             }
         }
         .padding(.horizontal, theme.spacing.oneAndHalfUnits)
-        .frame(minHeight: theme.motion.minimumHitTarget)
+        .frame(minHeight: theme.controls.minimumHitTarget)
         .designInputSurface()
         .onAppear(perform: syncFocus)
         .onChange(of: externalFocus) { _, _ in syncFocus() }

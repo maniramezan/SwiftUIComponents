@@ -24,7 +24,7 @@ SwiftUIComponents currently ships four SwiftPM library products:
 
 For application code, import the first two:
 
-    // tokens: spacing, radius, stroke, motion, colors, typography
+    // tokens: spacing, radius, stroke, controls, motion, colors, typography
     import DesignSystem
     // views and modifiers — depends on DesignSystem
     import Components
@@ -130,8 +130,8 @@ Apply once at the root of your view hierarchy; all child components inherit it v
     ContentView()
         .designTheme(DefaultTheme())
 
-To create a custom theme, conform a struct to `Theme` and provide six properties:
-`spacing` (`Spacing`), `radius` (`Radius`), `stroke` (`Stroke`),
+To create a custom theme, conform a struct to `Theme` and provide seven properties:
+`spacing` (`Spacing`), `radius` (`Radius`), `stroke` (`Stroke`), `controls` (`Controls`),
 `motion` (`Motion`), `colors` (`ColorTheme`), and `typography` (`Typography`).
 
 The stroke scale is independent of layout spacing. Shared separators use
@@ -188,21 +188,17 @@ are unchanged either way:
     // Color  (@MainActor)
     theme.colors.primary
     // Color (@MainActor)
-    theme.colors.segmentUnselectedBackground
-    // Color  (@MainActor)
-    theme.colors.overlayHeavy
+    theme.colors.controlTrack
     // Font   (@MainActor)
     theme.typography.body
     // Font (@MainActor)
     theme.typography.captionBold
 
-`ColorTheme` also exposes role tokens beyond the core palette — `interactiveSubtle` (a
-faint wash of `primary` for chip fills and selected rows), the overlay scrims
-`overlaySubtle` / `overlayMedium` / `overlayHeavy` with the fixed `onOverlay` foreground,
-the edge-gradient stops `overlayShadowStart` / `overlayShadowEnd` / `overlayBottomTint`,
-and `shimmerHighlight`. Each has a protocol-extension default derived from the conformer's
-own `primary` or `shadow`, so a custom `ColorTheme` inherits a consistent set and overrides
-only what it needs.
+`ColorTheme` also exposes role tokens beyond the core palette: `controlTrack` (the recessed
+fill behind a control's moving part), `interactiveSubtle` (a faint wash of `primary` for chip
+fills and selected rows), `onOverlay` (a light foreground for content on imagery), `shadow`,
+and `shimmerHighlight`. Each has a protocol-extension default, most of them derived from the
+conformer's own colors, so a custom `ColorTheme` overrides only what it needs.
 
 Skeleton shimmer (apply once at the root of a skeleton layout, not per block; static under
 Reduce Motion, and `\.isGhostShimmerDisabled` forces the static form for snapshot tests):
@@ -238,6 +234,8 @@ Buttons:
     // roles: .primary (default) | .secondary | .tertiary | .destructive
     ThemeButton(role: .secondary, action: { }) { Label("Share", systemImage: "square.and.arrow.up") }
     Button("Label") { }.buttonStyle(ThemeButtonStyle(role: .primary))
+    // height and insets come from theme.controls for the environment's control size
+    ThemeButton("Label") { }.controlSize(.small)
 
 Floating action buttons:
     FloatingActionButton(showsTitle: false, action: { addItem() }) {
@@ -320,7 +318,6 @@ Numeric input (reuse the field's binding; digits only by default):
         .numericInput(text: $count)
     TextField("Value", text: $value)
         .numericInput(text: $value, allowsDecimal: true, allowsNegative: true)
-    NumericInput(text:allowsDecimal:allowsNegative:) is also available as a ViewModifier.
     Filters initial text and typed, pasted, or programmatic changes to decimal digits.
     Optional decimals keep one environment-locale separator; optional negatives keep one leading minus.
     Grouping separators and other characters are removed. Empty and incomplete numbers stay editable.
@@ -480,7 +477,7 @@ but are hidden from interaction and accessibility; removing a page releases its 
 `.designSwipeHint(enabled:)` changes only enablement; inherited delay and distance are preserved.
 Put narrow local overrides closer to the pager than complete inherited configurations.
 
-Carousel row (horizontal, browse-only; reveals a sliver of the next item; edge-fade veil):
+Carousel row (horizontal, browse-only; reveals a sliver of the next item; items fade at an edge that clips more content):
     // Identifiable convenience
     CarouselRow(apps) { app in FeaturedCard(app) }
     CarouselRow(values, id: \.self, sizing: .peek(visibleCount: 2)) { v in Card(v) }
@@ -650,7 +647,7 @@ Modifiers:
     .designInputSurface()
     // full-width rounded notice/banner/error card
     .designNoticeCard(background: theme.colors.error)
-    // capsule-pill padding + min height + content shape
+    // capsule-pill insets, height, and hit region; follows .controlSize(_:)
     .designPillMetrics()
     // font + color from theme
     .designTextStyle(.headline)
@@ -670,23 +667,36 @@ Modifiers:
     // sweep highlight across skeleton content (see "Feedback")
     .designGhostShimmer()
 
-Motion tokens:
-    // reduced vs standard animation
+Control tokens (`theme.controls`):
+    // visual height and content insets for a ControlSize read from the environment
+    let metrics = theme.controls.metrics(for: controlSize)
+    label
+        .padding(.horizontal, metrics.horizontalInset)
+        .padding(.vertical, metrics.verticalInset)
+        .frame(minHeight: metrics.height)
+        .opacity(theme.controls.opacity(isEnabled: isEnabled, isPressed: configuration.isPressed))
+    // smallest interactive side, independent of the visual height
+    theme.controls.minimumHitTarget
+    // default heights: .mini 24, .small 32, .regular 44, .large 52, .extraLarge 60
+    // override any of them:
+    DefaultTheme(controls: DefaultControls(
+        minimumHitTarget: 48,
+        small: ControlMetrics(height: 36, horizontalInset: 12, verticalInset: 6)
+    ))
+
+`ThemeButton`, `ThemeButtonStyle`, `PillChip`, `ActionPill`, and `.designPillMetrics()` follow
+`.controlSize(_:)`.
+
+Motion tokens (`theme.motion`):
+    // color, opacity, and other simple state changes
     theme.motion.animation(reducingMotion: reduceMotion)
-    // commit a gesture-driven page change
-    reduceMotion ? nil : theme.motion.pagingSpring.animation
-    // return after a cancelled gesture
-    reduceMotion ? nil : theme.motion.snapBackSpring.animation
+    // content that travels between resting positions, such as a selection indicator
+    theme.motion.selectionAnimation(reducingMotion: reduceMotion)
+    // override with any Animation
+    DefaultMotion(standardAnimation: .smooth, selectionAnimation: .bouncy)
 
-`MotionSpring` is a `Hashable`, `Sendable` value with mutable `response`, `dampingFraction`,
-and `blendDuration` parameters. Its `animation` property creates an interactive spring;
-it does not automatically honor Reduce Motion. Both motion spring requirements have defaults
-so existing `Motion` conformers continue to compile. Override them with:
-
-    let motion = DefaultMotion(
-        pagingSpring: MotionSpring(response: 0.32, dampingFraction: 0.88, blendDuration: 0.12),
-        snapBackSpring: .snapBack
-    )
+Both helpers return `reducedMotionAnimation` under Reduce Motion. A custom `Motion` must supply
+only `standardAnimation`; the other tokens have defaults.
 
 ### Common Patterns
 

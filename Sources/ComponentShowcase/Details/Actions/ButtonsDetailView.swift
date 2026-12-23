@@ -8,6 +8,7 @@ struct ButtonsDetailView: View {
     @State private var disabled = false
     @State private var prominent = false
     @State private var isLoading = false
+    @State private var controlSize = ControlSize.regular
     @Environment(\.designTheme) private var theme
 
     var body: some View {
@@ -20,6 +21,7 @@ struct ButtonsDetailView: View {
                     Text("Tertiary").tag(2)
                     Text("Destructive").tag(3)
                 }
+                ShowcaseControlSizePicker(selection: $controlSize)
                 Toggle("Disabled", isOn: $disabled)
                 Toggle("Prominent native button", isOn: $prominent)
                 ThemeButton(
@@ -57,6 +59,7 @@ struct ButtonsDetailView: View {
                     .disabled(true)
             }
         }
+        .controlSize(controlSize)
     }
 }
 

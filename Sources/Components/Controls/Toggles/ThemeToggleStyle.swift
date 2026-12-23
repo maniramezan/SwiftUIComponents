@@ -33,7 +33,7 @@ public struct ThemeToggleStyle: ToggleStyle {
         }
         .buttonStyle(.plain)
         .animation(theme.motion.animation(reducingMotion: reduceMotion), value: configuration.isOn)
-        .opacity(isEnabled ? 1 : theme.motion.disabledOpacity)
+        .opacity(theme.controls.opacity(isEnabled: isEnabled))
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) {
                 configuration.label

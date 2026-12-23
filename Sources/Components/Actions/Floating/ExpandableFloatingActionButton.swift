@@ -324,7 +324,7 @@ private struct FloatingActionItemLabel<Content: View>: View {
         }
         .font(theme.typography.subheadlineMedium)
         .designPillMetrics(horizontalPadding: showsTitle ? nil : theme.spacing.oneUnit)
-        .frame(minWidth: theme.motion.minimumHitTarget)
+        .frame(minWidth: theme.controls.minimumHitTarget)
         .fixedSize(horizontal: false, vertical: true)
         .designCapsuleSurface(isSelected: isSelected)
     }

@@ -6,7 +6,7 @@ Themeable, cross-platform SwiftUI building blocks targeting **macOS 15**, **iOS 
 
 | Library | Purpose |
 |---|---|
-| **DesignSystem** | Spacing, radius, stroke, motion, color, and typography token protocols with sensible defaults, including native-aligned segmented control colors. Inject a custom `Theme` to rebrand the entire component set. |
+| **DesignSystem** | Spacing, radius, stroke, control, motion, color, and typography token protocols with sensible defaults. Inject a custom `Theme` to rebrand the entire component set. |
 | **Components** | Production-ready views and modifiers built on `DesignSystem` — buttons, text fields, pickers, list rows, avatars, progress, badges, cards, containers, paging, carousels, chat UI, and feedback states. |
 | **SwiftUIComponentsDynamic** | `DesignSystem` + `Components` as a single dynamic library. Link it instead of the two static products when your own modules are dynamic frameworks (see `docs/ai-integration.md`). |
 | **ComponentShowcase** | Showcase screens with live controls for every component; host `ShowcaseRootView()` in a scratch app to browse them. Treat this as a demo/reference target, not a dependency for production app code. |

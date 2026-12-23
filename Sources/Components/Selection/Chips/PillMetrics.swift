@@ -1,42 +1,37 @@
 import DesignSystem
 import SwiftUI
 
-/// Applies the standard geometry for a capsule "pill": vertical `oneUnit`
-/// padding, a `minimumHitTarget` height, and a capsule content shape so taps
-/// register across the whole pill.
-///
-/// ```swift
-/// Text("Tag")
-///     .designPillMetrics()
-///     .designCapsuleSurface(isSelected: true)
-/// ```
-public struct PillMetrics: ViewModifier {
-    private let horizontalPadding: CGFloat?
+/// Applies the standard geometry for a capsule "pill". See `designPillMetrics(horizontalPadding:)`.
+struct PillMetrics: ViewModifier {
+    let horizontalPadding: CGFloat?
     @Environment(\.designTheme) private var theme
+    @Environment(\.controlSize) private var controlSize
 
-    /// Creates the pill-metrics modifier.
-    /// - Parameter horizontalPadding: Horizontal padding override. Defaults to
-    ///   `theme.spacing.twoUnits`.
-    public init(horizontalPadding: CGFloat? = nil) {
-        self.horizontalPadding = horizontalPadding
-    }
-
-    /// Applies the pill padding, minimum height, and capsule content shape.
-    public func body(content: Content) -> some View {
+    func body(content: Content) -> some View {
+        let metrics = theme.controls.metrics(for: controlSize)
         content
-            .padding(.horizontal, horizontalPadding ?? theme.spacing.twoUnits)
-            .padding(.vertical, theme.spacing.oneUnit)
-            .frame(minHeight: theme.motion.minimumHitTarget)
-            .contentShape(Capsule(style: .continuous))
+            .padding(.horizontal, horizontalPadding ?? metrics.horizontalInset)
+            .padding(.vertical, metrics.verticalInset)
+            .frame(minHeight: metrics.height)
+            .contentShape(
+                MinimumHitRegion(shape: Capsule(style: .continuous), minimum: theme.controls.minimumHitTarget)
+            )
     }
 }
 
 public extension View {
-    /// Applies standard capsule-pill metrics: vertical `oneUnit` padding, a
-    /// `minimumHitTarget` height, and a capsule content shape.
+    /// Applies standard capsule-pill geometry: the insets and height that `theme.controls` gives
+    /// the environment's `controlSize`, and a capsule touch area no smaller than
+    /// `theme.controls.minimumHitTarget`.
     ///
-    /// - Parameter horizontalPadding: Horizontal padding override. Defaults to
-    ///   `theme.spacing.twoUnits`.
+    /// ```swift
+    /// Text("Tag")
+    ///     .designPillMetrics()
+    ///     .designCapsuleSurface(isSelected: true)
+    /// ```
+    ///
+    /// - Parameter horizontalPadding: Horizontal padding override. Defaults to the control
+    ///   size's `horizontalInset`.
     func designPillMetrics(horizontalPadding: CGFloat? = nil) -> some View {
         modifier(PillMetrics(horizontalPadding: horizontalPadding))
     }

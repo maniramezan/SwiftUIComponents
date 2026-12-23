@@ -106,7 +106,7 @@ private struct ChatComposerField: View {
         .disabled(!isEditable)
         .padding(.horizontal, theme.spacing.oneAndHalfUnits)
         .padding(.vertical, theme.spacing.oneUnit)
-        .frame(minHeight: theme.motion.minimumHitTarget)
+        .frame(minHeight: theme.controls.minimumHitTarget)
         .designInputSurface()
     }
 }
@@ -123,8 +123,8 @@ private struct ChatComposerActionButton: View {
         Button(action: perform) {
             ChatComposerActionIcon(action: action)
                 .frame(
-                    minWidth: theme.motion.minimumHitTarget,
-                    minHeight: theme.motion.minimumHitTarget
+                    minWidth: theme.controls.minimumHitTarget,
+                    minHeight: theme.controls.minimumHitTarget
                 )
                 .contentShape(Rectangle())
         }

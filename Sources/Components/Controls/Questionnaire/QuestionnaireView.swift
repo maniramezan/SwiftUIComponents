@@ -429,7 +429,7 @@ private struct QuestionnaireNumberInput: View {
                 }
             }
             .padding(.horizontal, theme.spacing.oneAndHalfUnits)
-            .frame(minHeight: theme.motion.minimumHitTarget)
+            .frame(minHeight: theme.controls.minimumHitTarget)
             .designInputSurface()
             .accessibilityElement(children: .combine)
             .accessibilityValue(Text(verbatim: [text, unitLabel ?? ""].joined(separator: " ")))

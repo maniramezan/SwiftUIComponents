@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A labeled, themed text field with optional helper or error text beneath it.
 ///
-/// The field sits on the theme's input surface (``InputSurface``) with a title above
+/// The field sits on the theme's input surface (`designInputSurface()`) with a title above
 /// it. Pass `errorMessage` to show a validation failure: the border and message switch
 /// to the theme's `error` color, and VoiceOver hears the message as the field's hint,
 /// prefixed with "Error". Otherwise `helperText`, if any, is shown in secondary text.
@@ -69,7 +69,7 @@ public struct TextInputField: View {
 
             TextInputFieldControl(title: title, text: $text, prompt: prompt, isSecure: isSecure)
                 .padding(.horizontal, theme.spacing.oneAndHalfUnits)
-                .frame(minHeight: theme.motion.minimumHitTarget)
+                .frame(minHeight: theme.controls.minimumHitTarget)
                 .designInputSurface()
                 .overlay {
                     RoundedRectangle(cornerRadius: theme.radius.oneAndHalfUnits, style: .continuous)
