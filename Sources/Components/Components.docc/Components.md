@@ -6,6 +6,12 @@ Themeable, cross-platform SwiftUI views and modifiers built on top of `DesignSys
 
 `Components` provides production-ready UI building blocks — buttons, inputs, list rows, avatars, progress, cards, layout containers, paging, carousels, feedback states, and chat UI — that automatically adapt to whatever `Theme` is injected through the environment.
 
+### Theming and control size
+
+Apply `designTheme(_:)` from `DesignSystem` near the root to restyle every component. Themed
+buttons, pills and ``SegmentedPicker`` also follow `controlSize(_:)`. The *Theming and control
+sizing* article in the `DesignSystem` documentation lists the tokens and default dimensions.
+
 ### Indexed carousel content
 
 Use the `indexedContent` initializer of ``CarouselRow`` or ``CarouselShelf`` when a view needs both the item and its zero-based offset in the collection. It takes an explicit `id` key path. The offset follows the collection order across rows. Keep item identity independent of that offset when items can move.
@@ -160,6 +166,10 @@ Disappearing pauses elapsed time; reappearing resumes accumulated motion while t
 - ``ListRow``
 
 ### Navigation
+
+Both are toolbar content. Disable the confirm button with ``ConfirmToolbarButton/disabled(_:)``,
+and attach automation identifiers and VoiceOver hints with the `accessibilityIdentifier(_:)` and
+`accessibilityHint(_:)` methods of either button.
 
 - ``DismissToolbarButton``
 - ``ConfirmToolbarButton``

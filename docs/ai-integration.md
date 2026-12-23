@@ -46,7 +46,7 @@ Its default diameter is `theme.spacing.sixUnits * 2`, and tint defaults to `them
 
 `OrbitingSphere(_:center:satellite:)` accepts an array of uniquely identifiable models and real
 SwiftUI center/satellite views. Use your existing models; no package-specific data model is required.
-Configure appearance and behavior with modifiers rather than initializer arguments:
+Configure appearance and behavior with modifiers (`SphereOrbitStyle` is the projection):
 
     OrbitingSphere(items) {
         SphereView { Image(systemName: "plus") }
@@ -110,16 +110,6 @@ nonpositive or nonfinite cycle durations log faults and use `nil`.
     )
     .frame(width: 320, height: 320)
 
-Migration from the previous initializer is source-breaking:
-
-| Previous initializer argument | Replacement |
-| --- | --- |
-| `style` | `.sphereOrbitStyle(...)` or configuration `style` |
-| `size` | `.frame(width: size, height: size)` |
-| `radius`, `phase`, `showsOrbit` | `SphereOrbitConfiguration` through `.sphereOrbitConfiguration(...)` |
-| `isAnimating` | `.sphereOrbitPaused(!isAnimating)` |
-| `revolutionDuration`, `pitch`, `roll`, `animatesChanges` | `SphereOrbitMotion` through `.sphereOrbitMotion(...)` |
-
 Do not make essential content accessible only through continuously moving or occluded satellites.
 Provide stationary controls or use `.sphereOrbitStyle(.ring)` with `.sphereOrbitPaused()`.
 
@@ -132,7 +122,15 @@ Apply once at the root of your view hierarchy; all child components inherit it v
 
 To create a custom theme, conform a struct to `Theme` and provide seven properties:
 `spacing` (`Spacing`), `radius` (`Radius`), `stroke` (`Stroke`), `controls` (`Controls`),
-`motion` (`Motion`), `colors` (`ColorTheme`), and `typography` (`Typography`).
+`motion` (`Motion`), `colors` (`ColorTheme`), and `typography` (`Typography`). Or pass only the
+groups that differ to `DefaultTheme`; the defaults are `DefaultSpacing`, `DefaultRadius`,
+`DefaultStroke`, `DefaultControls`, `DefaultMotion`, `DefaultColors`, and `DefaultTypography`:
+
+    DefaultTheme(
+        spacing: DefaultSpacing(twoUnits: 18),
+        radius: DefaultRadius(oneAndHalfUnits: 10),
+        typography: DefaultTypography(fontFamily: "Avenir Next")
+    )
 
 The stroke scale is independent of layout spacing. Shared separators use
 `stroke.hairline` and linear progress tracks use `stroke.thick`. Set a custom
@@ -218,7 +216,8 @@ for these instead of re-weighting a slot inline at the call site.
 type-safe value, and `Text("…").typography(.headlineSemibold)` sets a view in that slot's
 font — the call-site-safe alternative to passing a raw `Font`. `typography(_:)` applies
 font only; compose `.foregroundStyle(…)` yourself. `TypographySlot.font(_:)` resolves the
-`Font` directly when a view needs the value.
+`Font` directly when a view needs the value. `designTextStyle(_:)` instead takes a semantic
+`TextRole` and sets both font and color.
 
 `DefaultTypography(fontFamily:)` applies its family to every slot, including `control`, which the pickers use.
 
@@ -234,6 +233,7 @@ Buttons:
     Button("Label") { }.buttonStyle(.theme(.secondary))
     // height and insets come from theme.controls for the environment's control size
     ThemeButton("Label") { }.controlSize(.small)
+    // .buttonStyle(.theme) is ThemeButtonStyle(); .theme(variant) is ThemeButtonStyle(variant:)
 
 Floating action buttons:
     FloatingActionButton(showsTitle: false, action: { addItem() }) {
@@ -258,7 +258,7 @@ Floating action buttons:
     .triggerAccessibilityIdentifier("actions.trigger")
     .itemAccessibilityIdentifier { "actions.item.\($0.id)" }
     .frame(width: 280, height: 320)
-    Items are caller-owned Identifiable values with unique stable IDs. Directions: .up (default),
+    Items are caller-owned Identifiable values with unique stable IDs. FloatingActionButtonDirection: .up (default),
     .down, .leading, .trailing; horizontal directions mirror in right-to-left layouts.
     edge (.trailing default, or .leading) pins the trigger and actions for .up and .down,
     mirroring with layout direction; horizontal directions ignore it.
@@ -274,6 +274,16 @@ Floating action buttons:
     Escape and accessibility escape dismiss the strip; outside-tap dismissal is caller-managed.
     Collapsing by the trigger, a selection, or Escape returns focus to the trigger, before onSelect
     runs. A collapse you drive through isExpanded leaves focus where it is.
+
+Toolbar buttons (toolbar content for sheets and modals):
+    content.toolbar {
+        // xmark in the cancellation position
+        DismissToolbarButton { close() }
+        // systemImage defaults to "checkmark"; the label is read by VoiceOver
+        ConfirmToolbarButton(accessibilityLabel: "Save") { save() }
+            // a method of the button: toolbar content has no SwiftUI .disabled(_:)
+            .disabled(!hasChanges)
+    }
 
 Compact action:
     CompactActionButton(title: "Action", icon: "star") { performAction() }
@@ -358,10 +368,13 @@ Questionnaire (one question per page; progress bar, Back / Next / Done, optional
     // The current question is tracked by id, so inserting or reordering questions keeps the person
     // on it; each question starts scrolled to the top. The type is generic over the custom input
     // view (QuestionnaireView<EmptyView> without one).
-    // choiceStyle: .automatic (default) | .bullets | .checkmarks | .chips.
+    // choiceStyle (QuestionnaireChoiceStyle): .automatic (default) | .bullets | .checkmarks | .chips.
     // Automatic uses separate bullet rows for single/boolean and checkmark rows for multiple choice.
     // Styles change presentation; kind determines single versus multiple selection.
-    // Answers: .choices([optionID]) | .boolean(Bool) | .number(Double) | .date(Date) | .text(String).
+    // kind (QuestionnaireQuestionKind): .singleChoice | .multipleChoice | .boolean | .number | .date
+    //   | .text | .custom
+    // Answers (QuestionnaireAnswer): .choices([optionID]) | .boolean(Bool) | .number(Double)
+    //   | .date(Date) | .text(String).
     // Booleans start unanswered; both true and false satisfy a required question.
     // Text supports multiple lines and is trimmed on submission; whitespace alone is unanswered.
     // Required questions block Next and are all checked again before submission.
@@ -437,11 +450,13 @@ Selection list (for `.sheet`/drawer or inline; single- or multiple-choice; rows 
     SelectionListView(title: "Category", nodes: nodes, selectedID: choice, isSearchable: true) { id in
         choice = id; isPresented = false
     }
+    // Both initializers also take searchPlaceholder: (nil = localized default).
     // Multiple choice (toggle; stays open):
     SelectionListView(title: "Categories", nodes: nodes, selectedIDs: choices) { id in
         choices.formSymmetricDifference([id])
     }
-    // Inline embed (no NavigationStack/dismiss — own-screen use), same params minus title:
+    // Inline embed (no NavigationStack/dismiss — own-screen use), same params minus title, plus
+    // showsContainerBackground: (default true):
     SelectionListContentView(nodes: nodes, selectedID: choice, isSearchable: true) { choice = $0 }
         .rowAccessibilityIdentifier { "category.row.\($0)" }
     // rowAccessibilityIdentifier(_:) (also on SelectionListView) gives every row, parents and
@@ -460,6 +475,8 @@ select, as with SwiftUI's `Picker`; any Hashable selection type, no model protoc
     // Per segment: badge and disabled state. Use .disabled(_:) on the picker to disable all of it.
     Text("Inbox").tag(Folder.inbox).segmentBadge(.count(unread))
     // SegmentBadge: .dot | .count(Int) (drawn as "99+" above 99, 0 hides it) | .text(String)
+    // sizing is a SegmentedPickerSizing, overflow a SegmentedPickerOverflow. The built-in styles
+    // are AutomaticSegmentedPickerStyle and ProminentSegmentedPickerStyle.
     Text("Archive").tag(Folder.archive).segmentDisabled(isOffline)
     // Configuration is read from the environment: set it on the picker or on a container; nearest wins.
     picker
@@ -487,7 +504,8 @@ select, as with SwiftUI's `Picker`; any Hashable selection type, no model protoc
             Capsule().strokeBorder(theme.colors.primary, lineWidth: theme.stroke.regular)
         }
         func makeSegment(configuration: SegmentConfiguration) -> some View {
-            // configuration: label, isSelected, isPressed, isEnabled
+            // SegmentedPickerSegmentConfiguration: label, isSelected, isPressed, isEnabled.
+            // makeBody receives a SegmentedPickerStyleConfiguration: content
             configuration.label.font(theme.typography.control)
         }
     }
@@ -496,10 +514,14 @@ Paging:
     TitledPageView(pages, selection: $selectedID, title: \.title) { page in
         PageContent(page: page)
     }
-    // both optional; shown with their defaults
+    // TitledPageTitleAlignment: .automatic (default) | .leading | .center | .trailing | .hidden
     .titleAlignment(.automatic)
+    // PaginationIndicatorStyle: .dots (default) | .bar | .hidden
     .indicatorStyle(.dots)
+    // PaginationPeekDirection: .bidirectional (default) | .unidirectional | .none
+    // PaginationStyle also takes fonts, colors, background and spacing; nil follows the theme
     .designPaginationStyle(.init(peekDirection: .unidirectional))
+    // TitledPageSwipeHintConfig; .default and .disabled are presets
     .designSwipeHint(.init(isEnabled: true, delay: 0.6, distance: nil))
 
     TitledPageView(pages, selection: $selectedID, title: \.title) { page in
@@ -512,6 +534,7 @@ Paging:
         Button("Next") { context.selectPage(context.activeIndex + 1) }
     }
 
+The builders of `titleContent` and `footerContent` receive a `TitledPageViewContext<ID>`.
 The keyed initializer adds `id: KeyPath<Element, ID>` before `title:`. `titleAlignment`,
 `indicatorStyle`, `titleContent`, and `footerContent` are methods of `TitledPageView`, so call them
 before any other view modifier. `titleContent` replaces the title strip and `footerContent` the indicator;
@@ -540,8 +563,9 @@ Carousel row (horizontal, browse-only; reveals a sliver of the next item; items 
     CarouselRow(icons, sizing: .fixedWidth(120), snapping: .free) { i in Tile(i) }
     // stacked rows require rowHeight
     CarouselRow(apps, rows: 2, rowHeight: 180) { app in Card(app) }
-    // sizing: .peek(visibleCount:peek:) (default, one item + sliver) | .fixedWidth(_) | .fitContent
-    // snapping: .viewAligned (default, snaps + keeps peek) | .free (momentum only)
+    // CarouselItemSizing: .peek(visibleCount:peek:) (default, one item + sliver) | .fixedWidth(_)
+    //   | .fitContent
+    // CarouselSnapping: .viewAligned (default, snaps + keeps peek) | .free (momentum only)
     // rows: defaults to 1; set rowHeight whenever rows > 1
 
 Carousel board (App-Store-style two-directional layout: vertical shelves, each scrolls horizontally):
@@ -562,13 +586,14 @@ Carousel board (App-Store-style two-directional layout: vertical shelves, each s
         // fully custom row
         CarouselShelf("Editor's Pick") { EditorsBanner() }
     }
-    // Shelves are heterogeneous — each may carry its own item type and item view.
+    // Shelves are heterogeneous — each may carry its own item type and item view. The closure is
+    // a CarouselShelfBuilder of CarouselShelfConvertible values, so `if` and `for` work in it.
     // Use unique shelfID values when titles can change or repeat; nil defaults to the title.
     // Use CarouselBoardContent (no inner ScrollView) to embed shelves in a scroll you already own.
 
 Container:
     Container(style: .card) { content }
-    // styles: .plain | .card (default) | .elevated (shadow) | .outlined
+    // ContainerStyle: .plain | .card (default) | .elevated (shadow) | .outlined
 
 Flip card (two-sided flashcard; one button named by the visible face; tap, activate, or Space/Return
 with keyboard focus toggles it; the hidden face takes no input):
@@ -583,7 +608,7 @@ with keyboard focus toggles it; the hidden face takes no input):
     FlipCard(isFaceUp: $isFaceUp) { front } back: { back }
     // override flip timing
     FlipCard(animation: .spring(duration: 0.5)) { front } back: { back }
-    // axis: .horizontal (default, sweeps left/right) | .vertical (sweeps top/bottom)
+    // FlipAxis: .horizontal (default, sweeps left/right) | .vertical (sweeps top/bottom)
     // animation: defaults to theme.motion.standardAnimation when omitted
     // Each face is wrapped in a card surface; Reduce Motion replaces the 3D flip, and any
     // animation: override, with a short cross-fade.
@@ -603,9 +628,10 @@ Feedback:
     // after the last row
     LoadMoreFooter(triggerID: hasMore ? nextCursor : nil, isLoadingMore: isLoading) { loadMore() }
 
-Toast (transient overlay; roles: .info | .success | .warning | .error):
+Toast (transient overlay; ToastRole: .info | .success | .warning | .error):
     // standalone card
     ToastView("Saved", role: .success)
+    // action is a ToastAction(title, handler:)
     ToastView("Item deleted", role: .info, action: .init("Undo") { restore() })
     // bottom, auto-dismiss 3s
     .toast("Saved", role: .success, isPresented: $showToast)
@@ -634,7 +660,13 @@ Chat:
     ChatBubbleView(role: .user, content: "Hello")
     // assistant content is Markdown: inline styles, plus paragraphs, lists, and code blocks as lines
     ChatBubbleView(role: .assistant, content: "Hi there")
+    // the bubble itself, for custom content; ChatMessageRole: .user | .assistant | .system
+    ChatBubble(role: .assistant) {
+        Label("Attachment ready", systemImage: "doc")
+    }
     TypingIndicatorBubbleView()
+    // only the animated dots, to place inside your own container
+    TypingDotsView()
     // structured-or-plain assistant bubble: renders `## ` sections when >= 2 are parsed, else falls back to plain markdown
     StructuredChatBubbleView(role: .assistant, content: llmResponse, autoPromotingHeadings: ["Summary", "Details"])
     // right-to-left reply inside a left-to-right app: lays the text out RTL, leaves bubble alignment alone
@@ -644,7 +676,7 @@ Assistant conversation UI (streaming chat feature: quick-action chips + turn log
     // Turn model must be Identifiable & Equatable; state drives which bubble variant renders per turn
     AssistantConversationList(
         turns: turns, isInteractionEnabled: !isBusy, idleHint: "Tap an action to get started.",
-        // state: .idle | .streaming(String) | .complete(String) | .error(String)
+        // AssistantConversationState: .idle | .streaming(String) | .complete(String) | .error(String)
         userLabel: { $0.actionLabel }, responseState: { $0.state },
         retryTitle: "Retry",
         onRetry: { retry($0.id) },
@@ -655,7 +687,8 @@ Assistant conversation UI (streaming chat feature: quick-action chips + turn log
     )
     // optional, identifies every error turn's retry button for UI automation
     .retryAccessibilityIdentifier("chat.retry")
-    // Actions must be Identifiable. Each action can be available, used, disabled, or hidden.
+    // Actions must be Identifiable. AssistantQuickActionState: .available | .used | .disabled
+    // | .hidden
     // Overflowing chips scroll horizontally with a fading edge. Unused chips that cannot be selected
     // (disabled, isInteractionEnabled: false, or .disabled(true)) use theme.colors.disabled.
     AssistantQuickActionChipRow(
@@ -674,7 +707,7 @@ Assistant conversation UI (streaming chat feature: quick-action chips + turn log
     ChatComposer(
         text: $draft,
         voiceInput: ChatComposerVoiceInput(
-            // .idle / .listening(level: 0...1) / .processing / .unavailable
+            // ChatComposerVoiceState: .idle / .listening(level: 0...1) / .processing / .unavailable
             state: voiceState,
             onStart: { startDictation() }, onStop: { stopDictation() }
         )
@@ -725,7 +758,7 @@ Modifiers:
     .typography(.title3Semibold)
     // card surface with a selected state: primary outline, selected trait, Reduce Transparency aware
     .designSelectableCardSurface(isSelected: true)
-    // glass on iOS/macOS 26+, .ultraThinMaterial below
+    // glass on iOS/macOS 26+, .ultraThinMaterial below; shape is an AdaptiveSurfaceShape
     .designAdaptiveSurface()
     .designAdaptiveSurface(interactive: true, shape: .circle)
     .designAdaptiveSurface(shape: .capsule, fallbackBorderColor: .white)
@@ -733,8 +766,10 @@ Modifiers:
     // cornerRadius applies to .roundedRectangle; fallbackBorderWidth defaults to theme.stroke.thin.
     // .glass button on 26+, .bordered below; honors UIDesignRequiresCompatibility
     .designAdaptiveButtonStyle(prominent: true)
-    // sweep highlight across skeleton content (see "Feedback")
+    // sweep highlight across skeleton content (see "Reading Tokens in Custom Views")
     .designGhostShimmer()
+    // at a scene's root, for apps that switch between LTR and RTL without relaunching
+    .interfaceLayoutDirection(.rightToLeft)
 
 Control tokens (`theme.controls`):
     // visual height and content insets for a ControlSize read from the environment
@@ -753,8 +788,8 @@ Control tokens (`theme.controls`):
         small: ControlMetrics(height: 36, horizontalInset: 12, verticalInset: 6)
     ))
 
-`ThemeButton`, `ThemeButtonStyle`, `PillChip`, `ActionPill`, and `.designPillMetrics()` follow
-`.controlSize(_:)`.
+`ThemeButton`, `ThemeButtonStyle`, `PillChip`, `ActionPill`, `.designPillMetrics()`, and
+`SegmentedPicker` follow `.controlSize(_:)`.
 
 Motion tokens (`theme.motion`):
     // color, opacity, and other simple state changes
@@ -800,8 +835,8 @@ Loading / empty / content:
         ThemeButton("Refresh") { load() }
     }}
     else {
-        List(items) {
-            // row
+        List(items) { item in
+            ListRow(item.title, subtitle: item.detail)
         }
     }
 
