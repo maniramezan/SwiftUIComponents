@@ -23,44 +23,50 @@ struct SelectionListDetailView: View {
                 Toggle("Grouped background", isOn: $grouped)
                 Toggle("Empty collection", isOn: $empty)
                 SelectionListContentView(
-                    nodes: empty ? [] : Self.categories, selectedID: category,
+                    nodes: visible(Self.categories), selectedID: category,
                     isSearchable: searchable, searchPlaceholder: placeholder,
                     showsContainerBackground: grouped
                 ) { category = $0 }
                 .frame(height: 320)
             }
-            ShowcaseSection("Single choice, two-level, searchable") {
+            ShowcaseSection("Single choice, nested") {
                 Button("Category: \(category)") { isSinglePresented = true }
             }
 
-            ShowcaseSection("Multiple choice, no search") {
+            ShowcaseSection("Multiple choice") {
                 Button("Tags: \(tags.count) selected") { isMultiPresented = true }
             }
         }
         .sheet(isPresented: $isSinglePresented) {
             SelectionListView(
                 title: inlineTitle,
-                nodes: Self.categories,
+                nodes: visible(Self.categories),
                 selectedID: category,
-                isSearchable: true
+                isSearchable: searchable,
+                searchPlaceholder: placeholder
             ) { id in
                 category = id
                 isSinglePresented = false
             }
         }
         .sheet(isPresented: $isMultiPresented) {
-            // `isSearchable` defaults to false — short lists can omit the search field.
             SelectionListView(
-                title: "Tags",
-                nodes: Self.tags,
-                selectedIDs: tags
+                title: inlineTitle,
+                nodes: visible(Self.tags),
+                selectedIDs: tags,
+                isSearchable: searchable,
+                searchPlaceholder: placeholder
             ) { id in
                 tags.formSymmetricDifference([id])
             }
         }
     }
 
-    /// Two-level data: expandable parents plus a directly selectable leaf.
+    private func visible(_ nodes: [SelectionNode<String>]) -> [SelectionNode<String>] {
+        empty ? [] : nodes
+    }
+
+    /// Nested data: expandable parents, one of them three levels deep, plus a selectable leaf.
     private static let categories: [SelectionNode<String>] = [
         .init(
             id: "fruit", title: "Fruit", leadingGlyph: "🍎",
@@ -68,6 +74,12 @@ struct SelectionListDetailView: View {
                 .init(id: "apple", title: "Apple"),
                 .init(id: "banana", title: "Banana"),
                 .init(id: "mango", title: "Mango"),
+                .init(
+                    id: "citrus", title: "Citrus",
+                    children: [
+                        .init(id: "lemon", title: "Lemon"),
+                        .init(id: "orange", title: "Orange"),
+                    ]),
             ]),
         .init(
             id: "vegetable", title: "Vegetable", leadingGlyph: "🥦",

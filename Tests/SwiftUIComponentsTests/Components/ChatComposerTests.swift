@@ -1,4 +1,5 @@
 import SwiftUI
+import TestCommonsUI
 import Testing
 
 @testable import Components
@@ -95,7 +96,16 @@ struct ChatComposerTests {
 
     @Test("renders with the default prompt and disabled")
     func rendersDefaults() {
-        renderForCoverage(ChatComposer(text: .constant(""), isEnabled: false, onSend: {}))
+        renderForCoverage(ChatComposer(text: .constant(""), onSend: {}).disabled(true))
+    }
+
+    @Test("send is blocked separately from disabling, and can be re-allowed")
+    func sendDisabledBuilder() {
+        let composer = ChatComposer(text: .constant("Draft"), onSend: {})
+        #expect(!composer.isSendDisabled)
+        #expect(composer.sendDisabled().isSendDisabled)
+        #expect(!composer.sendDisabled().sendDisabled(false).isSendDisabled)
+        renderForCoverage(composer.sendDisabled())
     }
 
     @Test("voice input keeps its state and actions")
@@ -110,3 +120,51 @@ struct ChatComposerTests {
         #expect(started && stopped)
     }
 }
+
+#if canImport(AppKit)
+    @MainActor
+    @Suite("ChatComposer disabled states", .serialized)
+    struct ChatComposerDisabledTests {
+        private static let size = CGSize(width: 320, height: 60)
+        private static let trailingButton = CGPoint(x: 298, y: 30)
+
+        private final class Calls {
+            var sends = 0
+            var stops = 0
+        }
+
+        private func composer(_ calls: Calls, voiceState: ChatComposerVoiceState?) -> ChatComposer {
+            ChatComposer(
+                text: .constant("Draft"),
+                voiceInput: voiceState.map {
+                    ChatComposerVoiceInput(state: $0, onStart: {}, onStop: { calls.stops += 1 })
+                },
+                onSend: { calls.sends += 1 }
+            )
+        }
+
+        private func clickTrailingButton(_ view: some View) throws {
+            let host = HostedView(view, size: Self.size)
+            defer { host.close() }
+            _ = host.waitForStableRender(minimumFrames: 3, requiredStableFrames: 2)
+            try click(at: Self.trailingButton, in: host.window)
+        }
+
+        @Test("an active recording can be stopped inside a disabled composer")
+        func stopsWhileDisabled() throws {
+            let calls = Calls()
+            try clickTrailingButton(composer(calls, voiceState: .listening(level: 0.5)).disabled(true))
+            #expect(calls.stops == 1)
+        }
+
+        @Test("a disabled or send-disabled composer doesn't send")
+        func blocksSending() throws {
+            let calls = Calls()
+            try clickTrailingButton(composer(calls, voiceState: nil))
+            #expect(calls.sends == 1)
+            try clickTrailingButton(composer(calls, voiceState: nil).disabled(true))
+            try clickTrailingButton(composer(calls, voiceState: nil).sendDisabled())
+            #expect(calls.sends == 1)
+        }
+    }
+#endif

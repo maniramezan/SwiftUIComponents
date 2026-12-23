@@ -43,11 +43,6 @@ struct TextInputFieldDetailView: View {
                 Toggle("Secure entry", isOn: $isSecure)
                     .toggleStyle(ThemeToggleStyle())
             }
-
-            ShowcaseSection("Static states") {
-                TextInputField("Name", text: .constant("Taylor"))
-                TextInputField("Code", text: .constant("12"), errorMessage: "Codes are 6 digits.")
-            }
         }
     }
 }

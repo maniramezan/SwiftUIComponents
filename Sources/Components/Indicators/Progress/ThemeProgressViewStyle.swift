@@ -7,7 +7,8 @@ import SwiftUI
 /// Determinate progress fills proportionally and animates between values with the
 /// theme's motion tokens. The track uses the theme's thick stroke width.
 /// Indeterminate progress (`fractionCompleted == nil`) sweeps a short segment across
-/// the track and holds it still under Reduce Motion. A
+/// the track. Under Reduce Motion the segment stays in the middle of the track and fades
+/// in and out instead, so it can't be mistaken for a completed fraction. A
 /// `ProgressView` label is shown above the track and a current-value label below it.
 ///
 /// ```swift
@@ -95,34 +96,24 @@ private struct ThemeProgressTrack: View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let isIndeterminate = fractionCompleted == nil
-            let fillWidth =
-                width
-                * CGFloat(
-                    fractionCompleted ?? ThemeProgressMetrics.sweepWidthFraction
-                )
 
             ZStack(alignment: .leading) {
                 Capsule(style: .continuous)
                     .fill(theme.colors.containerSecondary)
-                TimelineView(
-                    .animation(
-                        minimumInterval: 1 / 60,
-                        paused: !isIndeterminate || reduceMotion
-                    )
-                ) { context in
-                    let phase =
-                        isIndeterminate && !reduceMotion
-                        ? ThemeProgressMetrics.phase(at: context.date)
-                        : 0
-                    let offset =
-                        isIndeterminate && !reduceMotion
-                        ? ThemeProgressMetrics.sweepOffset(trackWidth: width, phase: phase)
-                        : 0
+                TimelineView(.animation(minimumInterval: 1 / 60, paused: !isIndeterminate)) { context in
+                    let segment =
+                        fractionCompleted.map { ThemeProgressSegment(width: width * CGFloat($0)) }
+                        ?? ThemeProgressMetrics.indeterminateSegment(
+                            trackWidth: width,
+                            phase: ThemeProgressMetrics.phase(at: context.date),
+                            reducingMotion: reduceMotion
+                        )
 
                     Capsule(style: .continuous)
                         .fill(tint)
-                        .frame(width: fillWidth)
-                        .offset(x: offset)
+                        .frame(width: segment.width)
+                        .offset(x: segment.offset)
+                        .opacity(segment.opacity)
                         .animation(
                             theme.motion.animation(reducingMotion: reduceMotion),
                             value: fractionCompleted
@@ -135,12 +126,38 @@ private struct ThemeProgressTrack: View {
     }
 }
 
+/// Where the fill of a progress track is drawn.
+struct ThemeProgressSegment: Equatable {
+    var width: CGFloat
+    var offset: CGFloat = 0
+    var opacity: Double = 1
+}
+
 /// Pure geometry for ``ThemeProgressViewStyle``, kept separate for unit testing.
 enum ThemeProgressMetrics {
     /// One full indeterminate sweep, in seconds.
     static let sweepPeriod: TimeInterval = 1.4
     /// Width of the indeterminate segment relative to the track.
     static let sweepWidthFraction: CGFloat = 0.3
+    /// Lowest opacity of the pulsing segment shown under Reduce Motion.
+    static let minimumPulseOpacity = 0.35
+
+    /// The indeterminate segment at `phase`: sweeping across the track, or, when reducing
+    /// motion, held in the middle while its opacity pulses once per period.
+    nonisolated static func indeterminateSegment(
+        trackWidth: CGFloat, phase: CGFloat, reducingMotion: Bool
+    ) -> ThemeProgressSegment {
+        let width = trackWidth * sweepWidthFraction
+        guard reducingMotion else {
+            return ThemeProgressSegment(width: width, offset: sweepOffset(trackWidth: trackWidth, phase: phase))
+        }
+        let wave = (1 - cos(2 * .pi * Double(phase))) / 2
+        return ThemeProgressSegment(
+            width: width,
+            offset: (trackWidth - width) / 2,
+            opacity: minimumPulseOpacity + (1 - minimumPulseOpacity) * wave
+        )
+    }
 
     /// Clamps a reported fraction into `0...1`, treating NaN as `0`.
     nonisolated static func clamped(_ fraction: Double) -> Double {

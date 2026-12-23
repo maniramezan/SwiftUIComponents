@@ -83,6 +83,66 @@ func filteredPreservesOrder() {
     #expect(result.map(\.id) == ["1", "3"])
 }
 
+// MARK: - Full depth
+
+private let deepNodes: [SelectionNode<String>] = [
+    SelectionNode(
+        id: "food", title: "Food",
+        children: [
+            SelectionNode(
+                id: "citrus", title: "Citrus",
+                children: [leaf("lemon", "Lemon"), leaf("orange", "Orange")]),
+            leaf("bread", "Bread"),
+        ]),
+    leaf("water", "Water"),
+]
+
+@Test("filtered searches every level and prunes to the matching branch")
+func filteredSearchesEveryLevel() {
+    let result = filteredSelectionNodes(deepNodes, query: "lemon")
+    #expect(result.map(\.id) == ["food"])
+    #expect(result.first?.children.map(\.id) == ["citrus"])
+    #expect(result.first?.children.first?.children.map(\.id) == ["lemon"])
+}
+
+@Test("filtered keeps a matching nested parent whole")
+func filteredKeepsNestedParent() {
+    let result = filteredSelectionNodes(deepNodes, query: "citrus")
+    #expect(result.first?.children.first?.children.map(\.id) == ["lemon", "orange"])
+}
+
+@Test("every ancestor of a selected node starts expanded")
+func ancestorsOfSelectionExpand() {
+    #expect(expandedSelectionIDs(revealing: ["orange"], in: deepNodes) == ["food", "citrus"])
+    #expect(expandedSelectionIDs(revealing: ["bread"], in: deepNodes) == ["food"])
+    #expect(expandedSelectionIDs(revealing: ["water"], in: deepNodes).isEmpty)
+}
+
+@Test("a parent summarizes the selected nodes at every depth, in display order")
+func selectedDescendants() throws {
+    let food = try #require(deepNodes.first)
+    #expect(
+        selectedDescendantTitles(of: food, selectedIDs: ["bread", "orange", "lemon"])
+            == ["Lemon", "Orange", "Bread"])
+}
+
+#if canImport(AppKit)
+    @Test("a third-level row is shown and selectable")
+    @MainActor
+    func deepRowsRender() {
+        var identified: Set<String> = []
+        renderForCoverage(
+            SelectionListContentView(nodes: deepNodes, selectedID: "orange", onSelect: { _ in })
+                .rowAccessibilityIdentifier {
+                    identified.insert($0)
+                    return "row.\($0)"
+                },
+            size: CGSize(width: 320, height: 600)
+        )
+        #expect(identified.isSuperset(of: ["food", "citrus", "lemon", "orange"]))
+    }
+#endif
+
 // MARK: - SelectionNode
 
 @Test("isLeaf reflects the presence of children")
