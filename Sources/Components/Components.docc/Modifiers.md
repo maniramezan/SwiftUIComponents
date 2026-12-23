@@ -14,7 +14,7 @@ sites.
 Prefer these over a hand-rolled equivalent. A local `RoundedRectangle`
 background with a literal corner radius drifts from the theme the moment a token
 changes; `designCardSurface()` does not. The same applies to chip padding,
-scrim colours, and text styling.
+control sizes, and text styling.
 
 > Note: These are extensions on `SwiftUI.View`. DocC is built with
 > `--exclude-extended-types`, so they have no generated symbol pages — this
@@ -28,8 +28,7 @@ scrim colours, and text styling.
   from the theme. Pass `showStroke: false` for a borderless card.
 - term `designCapsuleSurface(isSelected: Bool = false)`:
   Pill-shaped fill for chips and tags. `isSelected` swaps to the selected
-  treatment. Combine with ``PillMetrics`` / `designPillMetrics()` for hit-target
-  sizing.
+  treatment. Combine with `designPillMetrics()` for sizing.
 - term `designInputSurface()`:
   Text-field background — the fill and corner radius used by ``SearchBar`` and
   themed `TextField`s.
@@ -39,7 +38,6 @@ scrim colours, and text styling.
 - term `designNoticeCard(background: Color, cornerRadius: CGFloat? = nil, padding: CGFloat? = nil)`:
   Full-width, padded, rounded container for inline notice, banner, and error
   cards. Defaults: `spacing.twoUnits` padding, `radius.oneAndHalfUnits` corner.
-  See ``NoticeCard``.
 
 ```swift
 Text("Saved")
@@ -52,9 +50,10 @@ Text("Offline")
 ## Chips
 
 - term `designPillMetrics(horizontalPadding: CGFloat? = nil)`:
-  Capsule-pill padding (`spacing.oneUnit` vertical), the minimum hit-target
-  height, and a capsule content shape. Pair with `designCapsuleSurface(...)`
-  rather than hand-rolling chip backgrounds. See ``PillMetrics``.
+  Capsule-pill insets and height from `theme.controls` for the environment's
+  `controlSize`, and a capsule touch area no smaller than
+  `controls.minimumHitTarget`. Pair with `designCapsuleSurface(...)` rather than
+  hand-rolling chip backgrounds.
 
 ## Numeric input
 
@@ -65,7 +64,6 @@ Text("Offline")
   and other characters are removed. Empty text and incomplete numbers remain editable;
   callers own parsing, range validation, and rounding. Option and locale changes reapply
   filtering. On iOS and Mac Catalyst the modifier also selects a suitable numeric keyboard.
-  See ``NumericInput``.
 
 ```swift
 TextInputField("Count", text: $count)
@@ -79,7 +77,7 @@ TextInputField("Value", text: $value)
 
 - term `designTextStyle(_ role: TextRole)`:
   Font and foreground colour for a semantic ``TextRole`` — `.title`,
-  `.headline`, `.body`, `.secondary`, `.caption`, `.error`. See ``TypeStyle``.
+  `.headline`, `.body`, `.secondary`, `.caption`, `.error`.
 
 ```swift
 Text("Section")
@@ -165,10 +163,7 @@ is `theme.spacing.sixUnits * 6`; automatic radius follows the shorter side of th
 ### Supporting types
 
 - ``TextRole``
-- ``NumericInput``
-- ``TypeStyle``
-- ``PillMetrics``
-- ``NoticeCard``
+- ``AdaptiveSurfaceShape``
 - ``PaginationStyle``
 - ``TitledPageSwipeHintConfig``
 - ``SphereOrbitConfiguration``

@@ -1,24 +1,12 @@
 import DesignSystem
 import SwiftUI
 
-/// Applies a themed card surface.
-///
-/// ```swift
-/// Text("Card content")
-///     .padding()
-///     .designCardSurface()
-/// ```
-public struct CardSurface: ViewModifier {
-    private let showStroke: Bool
+/// Applies a themed card surface. See `designCardSurface(showStroke:)`.
+struct CardSurface: ViewModifier {
+    let showStroke: Bool
     @Environment(\.designTheme) private var theme
 
-    /// Creates a card surface modifier.
-    public init(showStroke: Bool = true) {
-        self.showStroke = showStroke
-    }
-
-    /// Applies the card surface styling to the wrapped content.
-    public func body(content: Content) -> some View {
+    func body(content: Content) -> some View {
         content
             .background(
                 theme.colors.container,

@@ -1,67 +1,20 @@
 import DesignSystem
 import SwiftUI
 
-/// Applies a glass effect on iOS/macOS 26+ or an ultraThinMaterial fallback on older systems.
-///
-/// ```swift
-/// Text("Floating panel")
-///     .padding()
-///     .designAdaptiveSurface(tint: .blue.opacity(0.2), interactive: true)
-/// ```
-///
-/// Choose a shared outline for compact controls, with an optional border on material fallbacks:
-///
-/// ```swift
-/// Image(systemName: "chevron.forward")
-///     .padding()
-///     .designAdaptiveSurface(interactive: true, shape: .circle)
-/// Text("Option")
-///     .padding()
-///     .designAdaptiveSurface(shape: .capsule, fallbackBorderColor: .white)
-/// ```
-///
-/// Reduce Transparency selects regular material and suppresses glass tint and interaction.
-///
-/// Respects the `UIDesignRequiresCompatibility` Info.plist key — when set to `true`, the
-/// material fallback is always used regardless of OS version.
-public struct AdaptiveSurface: ViewModifier {
-    private let tint: Color?
-    private let interactive: Bool
-    private let cornerRadius: CGFloat?
-    private let shape: AdaptiveSurfaceShape
-    private let fallbackBorderColor: Color?
-    private let fallbackBorderWidth: CGFloat?
+/// Applies a glass effect on iOS/macOS 26+ or a material fallback. See
+/// `designAdaptiveSurface(tint:interactive:cornerRadius:shape:fallbackBorderColor:fallbackBorderWidth:)`.
+struct AdaptiveSurface: ViewModifier {
+    let tint: Color?
+    let interactive: Bool
+    let cornerRadius: CGFloat?
+    let shape: AdaptiveSurfaceShape
+    let fallbackBorderColor: Color?
+    let fallbackBorderWidth: CGFloat?
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.designTheme) private var theme
 
-    /// Creates an adaptive surface modifier.
-    /// - Parameters:
-    ///   - tint: Optional tint color applied to the glass effect.
-    ///   - interactive: When `true`, the glass responds to pointer hover and press events.
-    ///   - cornerRadius: Corner radius override. Defaults to `theme.radius.oneAndHalfUnits`.
-    ///   - shape: Surface outline. Defaults to a rounded rectangle.
-    ///   - fallbackBorderColor: Optional outline drawn only over the material fallback.
-    ///   - fallbackBorderWidth: Outline width; `nil` uses `theme.stroke.thin`.
-    public init(
-        tint: Color? = nil,
-        interactive: Bool = false,
-        cornerRadius: CGFloat? = nil,
-        shape: AdaptiveSurfaceShape = .roundedRectangle,
-        fallbackBorderColor: Color? = nil,
-        fallbackBorderWidth: CGFloat? = nil
-    ) {
-        self.tint = tint
-        self.interactive = interactive
-        self.cornerRadius = cornerRadius
-        self.shape = shape
-        self.fallbackBorderColor = fallbackBorderColor
-        self.fallbackBorderWidth = fallbackBorderWidth
-    }
-
-    /// Applies the adaptive surface to the wrapped content — glass on iOS/macOS 26+,
-    /// `ultraThinMaterial` on older systems.
     @ViewBuilder
-    public func body(content: Content) -> some View {
+    func body(content: Content) -> some View {
         let radius = cornerRadius ?? theme.radius.oneAndHalfUnits
         let outline = shape.resolved(cornerRadius: radius)
         if #available(iOS 26, macOS 26, *),
@@ -119,7 +72,29 @@ public struct AdaptiveSurface: ViewModifier {
 }
 
 public extension View {
-    /// Applies an adaptive surface — glass on iOS/macOS 26+, ultraThinMaterial below.
+    /// Applies an adaptive surface — glass on iOS/macOS 26+, `ultraThinMaterial` below.
+    ///
+    /// ```swift
+    /// Text("Floating panel")
+    ///     .padding()
+    ///     .designAdaptiveSurface(tint: .blue.opacity(0.2), interactive: true)
+    /// ```
+    ///
+    /// Choose a shared outline for compact controls, with an optional border on material fallbacks:
+    ///
+    /// ```swift
+    /// Image(systemName: "chevron.forward")
+    ///     .padding()
+    ///     .designAdaptiveSurface(interactive: true, shape: .circle)
+    /// Text("Option")
+    ///     .padding()
+    ///     .designAdaptiveSurface(shape: .capsule, fallbackBorderColor: .white)
+    /// ```
+    ///
+    /// Reduce Transparency selects regular material and suppresses glass tint and interaction.
+    /// When the `UIDesignRequiresCompatibility` Info.plist key is `true`, the material fallback
+    /// is always used regardless of OS version.
+    ///
     /// - Parameters:
     ///   - tint: Optional tint color applied to the glass effect on supported systems.
     ///   - interactive: Whether supported glass surfaces respond to pointer and press interaction.

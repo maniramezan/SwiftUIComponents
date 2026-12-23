@@ -1,21 +1,11 @@
 import DesignSystem
 import SwiftUI
 
-/// Applies a themed input field surface.
-///
-/// ```swift
-/// TextField("Email", text: $email)
-///     .padding()
-///     .designInputSurface()
-/// ```
-public struct InputSurface: ViewModifier {
+/// Applies a themed input field surface. See `designInputSurface()`.
+struct InputSurface: ViewModifier {
     @Environment(\.designTheme) private var theme
 
-    /// Creates an input surface modifier.
-    public init() {}
-
-    /// Applies the input surface styling to the wrapped content.
-    public func body(content: Content) -> some View {
+    func body(content: Content) -> some View {
         content
             .background(
                 theme.colors.containerSecondary,
