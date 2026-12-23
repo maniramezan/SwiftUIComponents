@@ -4,7 +4,7 @@
 - Review Apple SwiftUI/SwiftPM docs and recent Swift Forums posts before coding; cite notable references in PRs to demonstrate alignment.
 - When proposing a component, default to cross-platform SwiftUI APIs so it works on all declared platforms; call out platform-specific implementations explicitly if parity is not possible.
 - If a pattern is unclear, confirm with official samples, WWDC talks, or other reputable sources before committing.
-- Every change must include automated tests (`swift test`); note any manual UI verification in the PR description.
+- Every change must include automated tests (`swift test --skip ComponentSnapshot`); note any manual UI verification in the PR description.
 
 ## Project Structure & Module Organization
 - `Package.swift` is the single source of truth; keep the declared platforms (macOS 15, iOS 18, Mac Catalyst 18) consistent and only add targets when isolation truly requires it.
@@ -49,14 +49,15 @@ Before reaching for a bespoke implementation, check whether an existing shared h
 ## Build, Test, and Development Commands
 - `swift package resolve` updates dependencies whenever `Package.swift` changes.
 - `swift build -Xswiftc -warnings-as-errors` performs incremental compilation with warnings treated as errors; add `--configuration release` before tagging.
-- `swift test --parallel` runs the suite locally, and `swift test --enable-code-coverage` prepares reports for coverage gates.
+- `swift test --parallel --skip ComponentSnapshot` runs the suite locally; add `--enable-code-coverage` to prepare reports for coverage gates. The skipped `ComponentSnapshot` tests only render documentation images and always exit non-zero in record mode.
+- `xcodebuild build -scheme SwiftUIComponents-Package -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO` compiles for iOS; use `generic/platform=macOS,variant=Mac Catalyst` for Mac Catalyst. CI runs both.
 - `swift package generate-documentation --target <Target> --warnings-as-errors` validates DocC locally.
-- `./Scripts/validate.sh` runs exactly what CI runs: resolve, `swift format lint --strict`, `check-localizations.py`, `check-doc-comments.py`, a warnings-as-errors build, and the tests.
+- `./Scripts/validate.sh` runs the macOS checks CI runs: resolve, `swift format lint --strict`, `check-localizations.py`, `check-doc-comments.py`, a warnings-as-errors build, and the tests.
 - `python3 Scripts/check-localizations.py` and `python3 Scripts/check-doc-comments.py` need only Python, so run them even where no Swift toolchain is available.
 
 ### Working without a Swift toolchain
 SwiftUI only builds on Apple platforms. In a Linux container (for example a cloud agent session) you cannot build, lint, or test: run the two Python checks above, keep lines within the 120-column `.swift-format` limit by hand (wrap long `comment:` strings onto their own line, as `Strings.swift` does), and say plainly in the PR that the change was not compiled locally and relies on CI.
-- `open Package.swift` launches Xcode 16 for previews, Instruments, and doc comments.
+- `open Package.swift` launches Xcode (27.1 or later) for previews, Instruments, and doc comments.
 
 ## Documentation Requirements
 - Keep temporary prompts, audit notes, and scratch artifacts in `/tmp`, outside the repository. Commit skills, agent instructions, and documentation only when they are intended for lasting reference.
@@ -109,11 +110,11 @@ SwiftUI only builds on Apple platforms. In a Linux container (for example a clou
 - Use **Conventional Commits** — the release workflow derives version bumps from them. Format: `type(scope): summary`, present tense and action-oriented (`feat(picker): add MenuPicker selection badge`). Group related files together.
 - Releasable types: `feat:` (minor), `fix:`/`perf:` (patch), and a `!` suffix or `BREAKING CHANGE:` footer (minor while pre-1.0, major after). Non-releasable: `docs:`, `chore:`, `refactor:`, `test:`, `ci:`, `build:`, `style:`.
 - When squash-merging a PR, make the squash commit subject a valid Conventional Commit — that subject is what the release workflow reads.
-- PRs should summarize the change, link issues, attach screenshots or videos for UI work, list external references consulted, and include `swift test` results.
-- Rebase frequently and rerun `swift test` before requesting review to prevent CI churn.
+- PRs should summarize the change, link issues, attach screenshots or videos for UI work, list external references consulted, and include `swift test --skip ComponentSnapshot` results.
+- Rebase frequently and rerun `swift test --skip ComponentSnapshot` before requesting review to prevent CI churn.
 
 ## Releases
 - Releases are automated by `.github/workflows/release.yml`: after the **CI** workflow succeeds on `main`, it computes the next version from the Conventional Commits since the last tag, creates an annotated **bare-SemVer** tag (e.g. `0.2.0` — **never a `v` prefix**), and publishes a GitHub Release with auto-generated notes. There is **no `CHANGELOG.md`** — release notes live on the GitHub Release.
 - The first release is `0.1.0`. While pre-1.0: `feat:`/breaking → minor, `fix:`/`perf:` → patch. After a manual bump to `1.0.0`, standard SemVer applies (breaking → major).
 - To cut a specific version manually, run the **Release** workflow via *workflow_dispatch* with a `force_version` input (bare, e.g. `0.4.0`).
-- SwiftPM consumers pin these tags, e.g. `.package(url: "…/SwiftUIComponents", from: "0.1.0")`.
+- SwiftPM consumers pin these tags, e.g. `.package(url: "…/SwiftUIComponents", from: "0.31.1")`.
