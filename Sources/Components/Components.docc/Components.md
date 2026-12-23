@@ -76,6 +76,21 @@ Filter a numeric field with `numericInput(text:allowsDecimal:allowsNegative:)`; 
 
 ### Selection
 
+``SegmentedPicker`` takes its segments as views tagged with the value they select, like SwiftUI's
+`Picker`, and reads its style, sizing and overflow behavior from the environment; see
+<doc:Modifiers>. Its height follows `controlSize(_:)`. Conform to ``ThemeSegmentedPickerStyle`` to
+draw the control, the selection indicator and the segment labels yourself while the picker keeps
+layout, scrolling, selection and accessibility.
+
+- ``SegmentedPicker``
+- ``SegmentedPickerSizing``
+- ``SegmentedPickerOverflow``
+- ``SegmentBadge``
+- ``ThemeSegmentedPickerStyle``
+- ``AutomaticSegmentedPickerStyle``
+- ``ProminentSegmentedPickerStyle``
+- ``SegmentedPickerStyleConfiguration``
+- ``SegmentedPickerSegmentConfiguration``
 - ``MenuPicker``
 - ``MenuPickerItem``
 - ``MenuPicker/PresentationStyle``
@@ -165,9 +180,6 @@ preserving page-local state. Inactive pages are hidden from interaction and acce
 - ``PaginationPeekDirection``
 - ``PaginationStyle``
 - ``TitledPageSwipeHintConfig``
-- ``SegmentedPicker``
-- ``SegmentSizing``
-- ``SegmentDensity``
 
 ### Collections
 

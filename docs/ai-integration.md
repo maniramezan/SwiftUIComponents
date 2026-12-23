@@ -437,14 +437,49 @@ Selection list (for `.sheet`/drawer or inline; single- or multiple-choice; rows 
     // rowAccessibilityIdentifier(_:) (also on SelectionListView) gives every row, parents and
     // children included, a UI automation identifier from its node id; nil leaves a row without one.
 
-Segmented picker (horizontal, single-selection; scrolls with fading edges when overflowing; auto-scrolls active segment into view):
-    SegmentedPicker(items: Filter.allCases, selection: $filter)
-    SegmentedPicker(items: tabs, selection: $tab, sizing: .fillProportionally, density: .compact)
-    // sizing: .fit (default) | .fillEqually | .fillProportionally; density: .regular (44pt) | .compact (~32pt)
-    // badge; "" = dot
-    SegmentedPicker(items: tabs, selection: $tab) { tab in tab.unread > 0 ? "\(tab.unread)" : nil }
-    SegmentedPicker(items: tabs, selection: $tab) { tab, _ in
-        HStack { Image(systemName: tab.systemImage); Text(tab.title) }
+Segmented picker (horizontal, single-selection; segments are views tagged with the value they
+select, as with SwiftUI's `Picker`; any Hashable selection type, no model protocol):
+    SegmentedPicker(selection: $filter) {
+        Text("All").tag(Filter.all)
+        Label("Recent", systemImage: "clock").tag(Filter.recent)
+    }
+    // ForEach tags each view with the element's identity, so no explicit tag is needed here.
+    SegmentedPicker(selection: $filter) { ForEach(Filter.allCases, id: \.self) { Text($0.title) } }
+    // Optional selection: nil selects nothing; plain tags match an optional binding.
+    SegmentedPicker(selection: $optionalFilter) { Text("All").tag(Filter.all) }
+    // Per segment: badge and disabled state. Use .disabled(_:) on the picker to disable all of it.
+    Text("Inbox").tag(Folder.inbox).segmentBadge(.count(unread))
+    // SegmentBadge: .dot | .count(Int) (drawn as "99+" above 99, 0 hides it) | .text(String)
+    Text("Archive").tag(Folder.archive).segmentDisabled(isOffline)
+    // Configuration is read from the environment: set it on the picker or on a container; nearest wins.
+    picker
+        // .automatic (default, soft tinted indicator) | .prominent (primary fill) | your own
+        .segmentedPickerStyle(.prominent)
+        // .intrinsic (default, hugs its labels) | .equal | .proportional (both fill the width)
+        .segmentedPickerSizing(.equal)
+        // .scroll (default, fading edges, reveals the selection) | .truncate
+        .segmentedPickerOverflow(.truncate)
+        // height and insets from theme.controls
+        .controlSize(.small)
+        // names the group for VoiceOver
+        .accessibilityLabel("Filter")
+    // A selection that matches no tag selects nothing and logs a fault. Tapping the selected segment
+    // writes nothing; scrolling never changes the selection. Arrow keys move the selection while a
+    // segment has keyboard focus.
+    // Custom appearance: conform to ThemeSegmentedPickerStyle (a DynamicProperty, so it can read
+    // @Environment). The picker keeps layout, sizing, scrolling, selection and accessibility.
+    struct OutlineStyle: ThemeSegmentedPickerStyle {
+        @Environment(\.designTheme) private var theme
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.content.clipShape(Capsule())
+        }
+        func makeIndicator() -> some View {
+            Capsule().strokeBorder(theme.colors.primary, lineWidth: theme.stroke.regular)
+        }
+        func makeSegment(configuration: SegmentConfiguration) -> some View {
+            // configuration: label, isSelected, isPressed, isEnabled
+            configuration.label.font(theme.typography.control)
+        }
     }
 
 Paging:
@@ -743,10 +778,10 @@ Use the showcase for reference, not reuse:
 
 ### Accessibility & Localization
 
-- Components include VoiceOver support out of the box (labels, traits, hidden decorations, Reduce Motion, adjustable/scroll actions on paged + segmented controls).
+- Components include VoiceOver support out of the box (labels, traits, hidden decorations, Reduce Motion, adjustable/scroll actions on paged controls). `SegmentedPicker` segments are buttons read with the caller's label, the badge as the value and the selected trait; scrolling an overflowing picker never changes its selection.
 - `ConfirmToolbarButton` pins to the trailing edge on iOS 27+ (`.topBarPinnedTrailing`, falling back to `.topBarTrailing`) and uses `.confirmationAction` elsewhere; `DismissToolbarButton` uses `.cancellationAction` on every platform.
 - Buttons a component renders internally take optional automation identifiers and hints, since you cannot apply modifiers to them: `DismissToolbarButton(accessibilityIdentifier:action:)`, `ConfirmToolbarButton(…, accessibilityIdentifier:, …)` and `AssistantConversationList(…, retryAccessibilityIdentifier:, …)`, or the builder form `DismissToolbarButton { … }.accessibilityIdentifier("sheet.close").accessibilityHint("Discards changes")` (`.retryAccessibilityIdentifier(_:)` / `.retryAccessibilityHint(_:)` on the list). `nil` (the default) keeps the system's own identifier. Hints are rendered verbatim, so pass localized text.
-- The package localizes only its own chrome (dismiss button, loading/typing announcements, error prefix, paginator + clear-search labels, questionnaire Back/Next/Done/Skip/Optional/progress labels, chat-composer placeholder, field name + send/voice button labels, floating action expanded/collapsed states) via a String Catalog in `Bundle.module`; supported locales are translated and validated in CI.
+- The package localizes only its own chrome (dismiss button, loading/typing announcements, error prefix, paginator + clear-search labels, the segmented picker's dot-badge value, questionnaire Back/Next/Done/Skip/Optional/progress labels, chat-composer placeholder, field name + send/voice button labels, floating action expanded/collapsed states) via a String Catalog in `Bundle.module`; supported locales are translated and validated in CI.
 - Content you pass in is rendered verbatim and is your app's responsibility to localize: `ThemeButton` titles, `SearchBar` and `ChatComposer` placeholders, `SelectionNode` titles, `TextInputField` titles and messages, `QuestionnaireQuestion` prompts/details/option titles/unit labels/boolean titles, `ListRow` text, `AvatarView` names, `ConfirmToolbarButton` accessibility label. Pass already-localized values (e.g. `String(localized:)`).
 
 ### Do Not
@@ -756,6 +791,7 @@ Use the showcase for reference, not reuse:
 - Don't access `theme.colors` or `theme.typography` outside @MainActor — they are @MainActor-isolated.
 - Don't skip `.designTheme()` — a default exists but won't match your brand.
 - Don't conform `MenuPickerItem` items with only `Identifiable` — `Hashable` is also required.
+- Don't leave a `SegmentedPicker` segment without a tag of the selection's type — it is shown disabled and logged as a fault. Views inside a `ForEach` are tagged with the element's identity automatically.
 - Don't hand-roll a title-above-field form input or a settings row — use `TextInputField` and `ListRow`.
 - Don't rely on a numeric keyboard to filter text — apply `.numericInput(text:)` with the field's binding.
 - Don't use a default-off switch as a required boolean answer — use `.boolean(trueTitle:falseTitle:)` so unanswered remains distinct from false.
