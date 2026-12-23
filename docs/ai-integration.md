@@ -275,6 +275,8 @@ Floating action buttons:
     .disabled() disables the whole component. Empty items log a fault, disable the trigger,
     and reset expansion. Selection collapses before onSelect unless collapsesOnSelection is false.
     Escape and accessibility escape dismiss the strip; outside-tap dismissal is caller-managed.
+    Collapsing by the trigger, a selection, or Escape returns focus to the trigger, before onSelect
+    runs. A collapse you drive through isExpanded leaves focus where it is.
 
 Compact action:
     CompactActionButton(title: "Action", icon: "star") { performAction() }
