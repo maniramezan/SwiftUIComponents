@@ -1,6 +1,8 @@
-import Components
+import Foundation
 import SwiftUI
 import Testing
+
+@testable import Components
 
 @MainActor
 @Suite("AssistantContextCard")
@@ -35,6 +37,13 @@ struct AssistantContextCardTests {
     @Test("empty optional strings are treated as absent")
     func emptyStringsHidden() {
         _ = AssistantContextCard(title: "Example item", highlight: "", bodyText: "", footnote: "")
+    }
+
+    @Test(
+        "Quoted bodies take the locale's quotation marks",
+        arguments: [("en_US", "“Sample”"), ("de_DE", "„Sample“"), ("fr_FR", "«Sample»"), ("ja_JP", "「Sample」")])
+    func quotationMarks(identifier: String, expected: String) {
+        #expect(AssistantContextCard.quoted("Sample", locale: Locale(identifier: identifier)) == expected)
     }
 
     // MARK: - Rendering

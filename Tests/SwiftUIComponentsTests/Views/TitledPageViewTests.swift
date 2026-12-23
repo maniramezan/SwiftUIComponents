@@ -16,24 +16,121 @@ private func makePages(_ count: Int) -> [PagedFixturePage] {
     (0..<count).map { PagedFixturePage(id: $0, title: "Page \($0)") }
 }
 
-// MARK: - progress
-
-@Test("progress is zero when viewport width is zero")
-func progressIsZeroForUnmeasuredViewport() {
-    let result = TitledPageViewMath.progress(
-        contentOffsetX: 250,
-        viewportWidth: 0
+/// Builds the pager's content outside `TitledPageView`, so a test can drive it and its scroll state.
+@MainActor
+private func makePagedContent(
+    _ pages: [PagedFixturePage],
+    selection: Binding<Int>,
+    scroll: TitledPageScrollState = TitledPageScrollState()
+) -> TitledPageViewPagedContent<PagedFixturePage, Int, Text, EmptyView, EmptyView> {
+    TitledPageViewPagedContent(
+        collection: TitledPageCollection(pages, id: \.id, title: \.title),
+        titleAlignment: .automatic, indicatorStyle: .dots, customTitle: nil, customFooter: nil,
+        content: { Text($0.title) }, scroll: scroll, selection: selection
     )
-    #expect(result == 0)
 }
 
-@Test("progress equals offset divided by viewport width")
-func progressDividesOffsetByViewport() {
-    let result = TitledPageViewMath.progress(
-        contentOffsetX: 400,
-        viewportWidth: 200
+@MainActor
+private func waitUntil(_ condition: () -> Bool) async throws {
+    for _ in 0..<200 {
+        if condition() { return }
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    try #require(condition())
+}
+
+// MARK: - progress
+
+private func pagerGeometry(offset: CGFloat, width: CGFloat = 200, insets: EdgeInsets = EdgeInsets()) -> ScrollGeometry {
+    ScrollGeometry(
+        contentOffset: CGPoint(x: offset, y: 0), contentSize: CGSize(width: width * 4, height: 50),
+        contentInsets: insets, containerSize: CGSize(width: width, height: 50)
     )
-    #expect(result == 2.0)
+}
+
+@Test("progress is zero before the scroll view has a width")
+func progressIsZeroForUnmeasuredViewport() {
+    let geometry = pagerGeometry(offset: 250, width: 0)
+    #expect(TitledPageViewMath.progress(in: geometry, layoutDirection: .leftToRight) == 0)
+}
+
+@Test("progress counts page widths in both directions", arguments: [LayoutDirection.leftToRight, .rightToLeft])
+func progressDividesOffsetByViewport(layoutDirection: LayoutDirection) {
+    #expect(TitledPageViewMath.progress(in: pagerGeometry(offset: 0), layoutDirection: layoutDirection) == 0)
+    #expect(TitledPageViewMath.progress(in: pagerGeometry(offset: 300), layoutDirection: layoutDirection) == 1.5)
+}
+
+@Test("Content insets do not shift progress")
+func progressIgnoresInsets() {
+    let insets = EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 30)
+    let first = pagerGeometry(offset: -20, insets: insets)
+    let second = pagerGeometry(offset: 180, insets: insets)
+    #expect(TitledPageViewMath.progress(in: first, layoutDirection: .leftToRight) == 0)
+    #expect(TitledPageViewMath.progress(in: second, layoutDirection: .leftToRight) == 1)
+    // Right-to-left offsets are reported too large by the total inset.
+    let mirrored = pagerGeometry(offset: 30, insets: insets)
+    #expect(TitledPageViewMath.progress(in: mirrored, layoutDirection: .rightToLeft) == 0)
+}
+
+@Test("The bar thumb travels from the start to the end of the track and no further")
+func barThumbOffsetStaysOnTrack() {
+    #expect(TitledPageViewMath.barThumbOffset(progress: 0, count: 5, travel: 200) == 0)
+    #expect(TitledPageViewMath.barThumbOffset(progress: 2, count: 5, travel: 200) == 100)
+    #expect(TitledPageViewMath.barThumbOffset(progress: 4, count: 5, travel: 200) == 200)
+    #expect(TitledPageViewMath.barThumbOffset(progress: -0.5, count: 5, travel: 200) == 0)
+    #expect(TitledPageViewMath.barThumbOffset(progress: 4.5, count: 5, travel: 200) == 200)
+    #expect(TitledPageViewMath.barThumbOffset(progress: 1, count: 1, travel: 200) == 0)
+}
+
+@Test("A lone title honors an explicit alignment and otherwise rests by page count")
+func restingTitleAlignment() {
+    #expect(TitledPageViewMath.restingTitleAlignment(for: .automatic, pageCount: 1) == .leading)
+    #expect(TitledPageViewMath.restingTitleAlignment(for: .automatic, pageCount: 3) == .center)
+    #expect(TitledPageViewMath.restingTitleAlignment(for: .leading, pageCount: 3) == .leading)
+    #expect(TitledPageViewMath.restingTitleAlignment(for: .trailing, pageCount: 1) == .trailing)
+}
+
+// MARK: - Page dots
+
+private func dotsLayout(count: Int, activeIndex: Int = 0, width: CGFloat = 320) -> TitledPageDotsLayout {
+    TitledPageDotsLayout(
+        count: count, activeIndex: activeIndex, availableWidth: width, minimumPitch: 24, maximumPitch: 48)
+}
+
+@Test("A few dots keep their full spacing, and more dots move closer together")
+func dotsSpacing() {
+    #expect(dotsLayout(count: 4).pages == 0..<4)
+    #expect(dotsLayout(count: 4).pitch == 48)
+    #expect(dotsLayout(count: 10).pages == 0..<10)
+    #expect(dotsLayout(count: 10).pitch == 32)
+}
+
+@Test("Dots always fit and always include the active page", arguments: [1, 4, 13, 14, 40, 500], [10, 100, 320, 1_000])
+func dotsFit(count: Int, width: CGFloat) {
+    for activeIndex in 0..<count {
+        let layout = dotsLayout(count: count, activeIndex: activeIndex, width: width)
+        #expect(layout.pitch * CGFloat(layout.pages.count) <= width + 0.001)
+        #expect(layout.pages.contains(activeIndex))
+        #expect(layout.pages.upperBound <= count)
+    }
+}
+
+@Test("Only an end with left-out pages is marked")
+func dotsMarkHiddenPages() {
+    let start = dotsLayout(count: 40, activeIndex: 0)
+    #expect(!start.hidesPages(beyond: start.pages.lowerBound))
+    #expect(start.hidesPages(beyond: start.pages.upperBound - 1))
+    let middle = dotsLayout(count: 40, activeIndex: 20)
+    #expect(middle.hidesPages(beyond: middle.pages.lowerBound))
+    #expect(!middle.hidesPages(beyond: 20))
+    let end = dotsLayout(count: 40, activeIndex: 39)
+    #expect(!end.hidesPages(beyond: 39))
+}
+
+@Test("A width that is not measured yet, or no pages, is safe")
+func dotsDegenerateInput() {
+    #expect(dotsLayout(count: 5, width: 0).pages == 0..<1)
+    #expect(dotsLayout(count: 0).pages.isEmpty)
 }
 
 // MARK: - stepIndex
@@ -74,53 +171,6 @@ func stepIndexAdvancesBySignedDelta() {
     let minus = TitledPageViewMath.stepIndex(by: -1, from: 1, count: 5)
     #expect(plus == 2)
     #expect(minus == 0)
-}
-
-// MARK: - accessibilityStep
-
-@Test("accessibilityStep maps horizontal edges in left-to-right layout")
-func accessibilityStepMapsHorizontalEdgesInLTR() {
-    let leading = TitledPageViewMath.accessibilityStep(
-        for: .leading,
-        layoutDirection: .leftToRight
-    )
-    let trailing = TitledPageViewMath.accessibilityStep(
-        for: .trailing,
-        layoutDirection: .leftToRight
-    )
-
-    #expect(leading == -1)
-    #expect(trailing == +1)
-}
-
-@Test("accessibilityStep flips horizontal edges in right-to-left layout")
-func accessibilityStepMapsHorizontalEdgesInRTL() {
-    let leading = TitledPageViewMath.accessibilityStep(
-        for: .leading,
-        layoutDirection: .rightToLeft
-    )
-    let trailing = TitledPageViewMath.accessibilityStep(
-        for: .trailing,
-        layoutDirection: .rightToLeft
-    )
-
-    #expect(leading == +1)
-    #expect(trailing == -1)
-}
-
-@Test("accessibilityStep keeps vertical fallback stable")
-func accessibilityStepMapsVerticalEdges() {
-    let top = TitledPageViewMath.accessibilityStep(
-        for: .top,
-        layoutDirection: .leftToRight
-    )
-    let bottom = TitledPageViewMath.accessibilityStep(
-        for: .bottom,
-        layoutDirection: .rightToLeft
-    )
-
-    #expect(top == -1)
-    #expect(bottom == +1)
 }
 
 // MARK: - shouldShowIndicator
@@ -444,8 +494,7 @@ func designPagedViewConstructibleWithKeyPathID() {
         pages,
         selection: binding,
         id: \PagedFixturePage.id,
-        title: \PagedFixturePage.title,
-        indicatorStyle: .dots
+        title: \PagedFixturePage.title
     ) { page in
         Text(page.title)
     }
@@ -466,59 +515,24 @@ func designPagedViewConstructibleWithIdentifiableConvenience() {
     }
 }
 
-@Test("TitledPageView accepts the bar and hidden indicator styles")
+@Test("Modifiers keep each other's values and win over the inherited title alignment")
 @MainActor
-func designPagedViewAcceptsAllIndicatorStyles() {
-    let pages = makePages(2)
-    var selected = pages[0].id
-    let binding = Binding(get: { selected }, set: { selected = $0 })
-    _ = TitledPageView(pages, selection: binding, title: \PagedFixturePage.title, indicatorStyle: .bar) { p in
-        Text(p.title)
-    }
-    _ = TitledPageView(pages, selection: binding, title: \PagedFixturePage.title, indicatorStyle: .hidden) { p in
-        Text(p.title)
-    }
-}
+func pagerModifiersCompose() {
+    let pager = TitledPageView(makePages(2), selection: .constant(0), title: \.title) { Text($0.title) }
+    #expect(pager.alignment == .automatic)
+    #expect(pager.indicator == .dots)
 
-@Test("TitledPageView accepts title alignment modes")
-@MainActor
-func designPagedViewAcceptsTitleAlignmentModes() {
-    let pages = makePages(2)
-    var selected = pages[0].id
-    let binding = Binding(get: { selected }, set: { selected = $0 })
-
-    _ = TitledPageView(pages, selection: binding, title: \PagedFixturePage.title, titleAlignment: .leading) { p in
-        Text(p.title)
-    }
-    _ = TitledPageView(pages, selection: binding, title: \PagedFixturePage.title, titleAlignment: .trailing) { p in
-        Text(p.title)
-    }
-    _ = TitledPageView(pages, selection: binding, title: \PagedFixturePage.title, titleAlignment: .center) { p in
-        Text(p.title)
-    }
-    _ = TitledPageView(pages, selection: binding, title: \PagedFixturePage.title, titleAlignment: .hidden) { p in
-        Text(p.title)
-    }
-}
-
-@Test("TitledPageView accepts custom title and footer builders")
-@MainActor
-func designPagedViewAcceptsCustomTitleAndFooterBuilders() {
-    let pages = makePages(3)
-    var selected = pages[0].id
-    let binding = Binding(get: { selected }, set: { selected = $0 })
-
-    _ = TitledPageView(
-        pages,
-        selection: binding,
-        title: \PagedFixturePage.title
-    ) { context in
-        Text(context.currentTitle)
-    } footerContent: { context in
-        ProgressView(value: context.progress, total: Double(max(1, context.pageCount - 1)))
-    } content: { page in
-        Text(page.title)
-    }
+    let customized =
+        pager
+        .titleAlignment(.trailing)
+        .indicatorStyle(.bar)
+        .titleContent { Text($0.currentTitle) }
+        .footerContent { Text($0.pageCount.formatted()) }
+    #expect(customized.alignment == .trailing)
+    #expect(customized.indicator == .bar)
+    #expect(customized.customTitle != nil)
+    #expect(customized.customFooter != nil)
+    #expect(customized.indicatorStyle(.hidden).customTitle != nil)
 }
 
 @Test("designPaginationStyle modifier returns a configured view")
@@ -551,9 +565,10 @@ func multiPageWithDotsRenders() {
     let pages = makePages(3)
     let binding = Binding(get: { pages[0].id }, set: { _ in })
     renderForCoverage(
-        TitledPageView(pages, selection: binding, title: \PagedFixturePage.title, indicatorStyle: .dots) { page in
+        TitledPageView(pages, selection: binding, title: \PagedFixturePage.title) { page in
             Text(page.title)
         }
+        .indicatorStyle(.dots)
     )
 }
 
@@ -563,9 +578,10 @@ func multiPageWithBarRenders() {
     let pages = makePages(3)
     let binding = Binding(get: { pages[1].id }, set: { _ in })
     renderForCoverage(
-        TitledPageView(pages, selection: binding, title: \PagedFixturePage.title, indicatorStyle: .bar) { page in
+        TitledPageView(pages, selection: binding, title: \PagedFixturePage.title) { page in
             Text(page.title)
         }
+        .indicatorStyle(.bar)
     )
 }
 
@@ -604,12 +620,14 @@ func customTitleAndFooterRender() {
             pages,
             selection: binding,
             title: \PagedFixturePage.title
-        ) { context in
-            Text(context.currentTitle)
-        } footerContent: { context in
-            ProgressView(value: context.progress, total: Double(max(1, context.pageCount - 1)))
-        } content: { page in
+        ) { page in
             Text(page.title)
+        }
+        .titleContent { context in
+            Text(context.currentTitle)
+        }
+        .footerContent { context in
+            Text(context.progress.formatted())
         }
     )
 }
@@ -629,133 +647,59 @@ func rightToLeftRenders() {
 
 // MARK: - TitledPageViewPagedContent direct behavior
 
-@Test("jump updates the selection binding to the target page")
+@Test("jump updates the selection binding and ignores an out-of-range index")
 @MainActor
 func jumpUpdatesSelection() {
-    let pages = makePages(3)
-    var selected = pages[0].id
-    let selectionBinding = Binding(get: { selected }, set: { selected = $0 })
-    let content = TitledPageViewPagedContent(
-        collection: TitledPageCollection(pages, id: \PagedFixturePage.id, title: \PagedFixturePage.title),
-        titleAlignment: .automatic,
-        indicatorStyle: .dots,
-        customTitle: nil,
-        customFooter: nil,
-        content: { page in Text(page.title) },
-        selection: selectionBinding,
-        scrollOffsetX: .constant(0),
-        viewportWidth: .constant(300),
+    var selected = 0
+    let content = makePagedContent(makePages(3), selection: Binding(get: { selected }, set: { selected = $0 }))
 
-        swipeHintOffset: .constant(0),
-        isSwipeHintPlaying: .constant(false)
-    )
-
-    content.jump(to: 2, reduceMotion: true)
-    #expect(selected == pages[2].id)
+    content.jump(to: 2)
+    #expect(selected == 2)
+    content.jump(to: 99)
+    #expect(selected == 2)
 }
 
-@Test("jump ignores an out-of-range index")
+@Test("step moves by pages and stops at the ends")
 @MainActor
-func jumpIgnoresOutOfRangeIndex() {
-    let pages = makePages(3)
-    var selected = pages[0].id
-    let selectionBinding = Binding(get: { selected }, set: { selected = $0 })
-    let content = TitledPageViewPagedContent(
-        collection: TitledPageCollection(pages, id: \PagedFixturePage.id, title: \PagedFixturePage.title),
-        titleAlignment: .automatic,
-        indicatorStyle: .dots,
-        customTitle: nil,
-        customFooter: nil,
-        content: { page in Text(page.title) },
-        selection: selectionBinding,
-        scrollOffsetX: .constant(0),
-        viewportWidth: .constant(300),
+func stepMovesByPages() {
+    var selected = 1
+    let content = makePagedContent(makePages(3), selection: Binding(get: { selected }, set: { selected = $0 }))
 
-        swipeHintOffset: .constant(0),
-        isSwipeHintPlaying: .constant(false)
-    )
-
-    content.jump(to: 99, reduceMotion: true)
-    #expect(selected == pages[0].id)
+    content.step(by: 1)
+    #expect(selected == 2)
+    content.step(by: 1)
+    #expect(selected == 2)
+    content.step(by: -5)
+    #expect(selected == 0)
 }
 
-@Test("A selection with no matching page falls back to the progress-derived index")
+@Test("A selection with no matching page falls back to the page nearest the scroll position")
 @MainActor
-func unmatchedSelectionRendersFallbackIndex() {
-    let pages = makePages(3)
-    // -1 never matches any page's id, forcing the `activeIndex` fallback branch.
-    let selectionBinding = Binding<Int>(get: { -1 }, set: { _ in })
-    renderForCoverage(
-        TitledPageViewPagedContent(
-            collection: TitledPageCollection(pages, id: \PagedFixturePage.id, title: \PagedFixturePage.title),
-            titleAlignment: .automatic,
-            indicatorStyle: .dots,
-            customTitle: nil,
-            customFooter: nil,
-            content: { page in Text(page.title) },
-            selection: selectionBinding,
-            scrollOffsetX: .constant(40),
-            viewportWidth: .constant(300),
-
-            swipeHintOffset: .constant(0),
-            isSwipeHintPlaying: .constant(false)
-        )
-    )
+func unmatchedSelectionFallsBackToPosition() {
+    var selected = -1
+    let scroll = TitledPageScrollState()
+    scroll.pageProgress = 1.2
+    let content = makePagedContent(
+        makePages(4), selection: Binding(get: { selected }, set: { selected = $0 }), scroll: scroll)
+    content.step(by: 1)
+    #expect(selected == 2)
+    renderForCoverage(makePagedContent(makePages(3), selection: .constant(-1)))
 }
 
-@Test("Swipe hint plays through its full animation when enabled")
-@MainActor
-func swipeHintPlaysWhenEnabled() async throws {
-    let pages = makePages(2)
-    let binding = Binding(get: { pages[0].id }, set: { _ in })
-    let defaults = UserDefaults.standard
-    let storageKey = TitledPageSwipeHintHistory.storageKey
-    let previousValue = defaults.object(forKey: storageKey)
-    defaults.removeObject(forKey: storageKey)
-    defer { defaults.set(previousValue, forKey: storageKey) }
-
-    var offset: CGFloat = 0
-    var isPlaying = false
-    let content = TitledPageViewPagedContent(
-        collection: TitledPageCollection(pages, id: \PagedFixturePage.id, title: \PagedFixturePage.title),
-        titleAlignment: .automatic,
-        indicatorStyle: .dots,
-        customTitle: nil,
-        customFooter: nil,
-        content: { page in Text(page.title) },
-        selection: binding,
-        scrollOffsetX: .constant(0),
-        viewportWidth: .constant(300),
-
-        swipeHintOffset: Binding(get: { offset }, set: { offset = $0 }),
-        isSwipeHintPlaying: Binding(get: { isPlaying }, set: { isPlaying = $0 })
-    )
-
-    await content.playSwipeHintIfNeeded(reduceMotion: false)
-    #expect(defaults.bool(forKey: storageKey))
-    #expect(offset == 0)
-    #expect(!isPlaying)
-}
-
-@Test("stepScroll advances the active page via onJump")
+@Test("A VoiceOver scroll steps toward the next page")
 @MainActor
 func stepScrollAdvancesActivePage() {
-    var jumpedTo: Int?
+    var step: Int?
     let scrollView = TitledPageViewPagesScrollView<PagedFixturePage, Int, Text>(
-        collection: TitledPageCollection(makePages(3), id: \PagedFixturePage.id, title: \PagedFixturePage.title),
-        content: { page in Text(page.title) },
-        swipeHintOffset: 0,
-        isSwipeHintPlaying: false,
-        activeIndex: 0,
-        scrollOffsetX: .constant(0),
-
-        selectionBinding: .constant(0),
-        layoutDirection: .leftToRight,
-        onJump: { jumpedTo = $0 }
+        collection: TitledPageCollection(makePages(3), id: \.id, title: \.title),
+        content: { Text($0.title) }, scroll: TitledPageScrollState(), selection: .constant(0),
+        onStep: { step = $0 }
     )
 
     scrollView.stepScroll(edge: .trailing)
-    #expect(jumpedTo == 1)
+    #expect(step == 1)
+    scrollView.stepScroll(edge: .leading)
+    #expect(step == -1)
 }
 
 @Test("Resolved styles preserve color and leading-inset overrides")
@@ -804,16 +748,9 @@ func productionHeaderPolicy() {
 @MainActor
 func nextTitlePeekDoesNotRestrictNavigation() {
     var selection = 3
-    let content = TitledPageViewPagedContent(
-        collection: TitledPageCollection(makePages(4), id: \.id, title: \.title),
-        titleAlignment: .automatic, indicatorStyle: .dots,
-        customTitle: nil, customFooter: nil, content: { Text($0.title) },
-        selection: Binding(get: { selection }, set: { selection = $0 }),
-        scrollOffsetX: .constant(0), viewportWidth: .constant(320),
-        swipeHintOffset: .constant(0), isSwipeHintPlaying: .constant(false)
-    )
+    let content = makePagedContent(makePages(4), selection: Binding(get: { selection }, set: { selection = $0 }))
     for target in [0, 1, 2, 3, 1] {
-        content.jump(to: target, reduceMotion: true)
+        content.jump(to: target)
         #expect(selection == target)
     }
     renderForCoverage(
@@ -874,12 +811,12 @@ struct TitledPageLifetimeTests {
         let page = ObservableFixturePage()
         var titles: [String] = []
         let pager = TitledPageView(
-            [page], selection: .constant(0), title: \.title,
-            titleContent: { context in
-                Text(context.currentTitle)
-                    .onChange(of: context.currentTitle, initial: true) { _, title in titles.append(title) }
-            }, content: { _ in Color.clear }
-        )
+            [page], selection: .constant(0), title: \.title
+        ) { _ in Color.clear }
+        .titleContent { context in
+            Text(context.currentTitle)
+                .onChange(of: context.currentTitle, initial: true) { _, title in titles.append(title) }
+        }
         let host = HostedView(pager, size: CGSize(width: 320, height: 240))
         defer { host.close() }
         try await waitUntil { titles.last == "Original" }
@@ -915,12 +852,112 @@ struct TitledPageLifetimeTests {
         #expect(model.identities[0] != original)
     }
 
-    private func waitUntil(_ condition: () -> Bool) async throws {
-        for _ in 0..<100 {
-            if condition() { return }
-            try await Task.sleep(for: .milliseconds(10))
+    @Test("Scroll progress updates a custom footer but never the page content")
+    func progressLeavesPagesAlone() async throws {
+        let scroll = TitledPageScrollState()
+        var pageBuilds = 0
+        var observed: [Double] = []
+        let content = TitledPageViewPagedContent(
+            collection: TitledPageCollection(makePages(3), id: \.id, title: \.title),
+            titleAlignment: .automatic, indicatorStyle: .bar,
+            customTitle: nil as ((TitledPageViewContext<Int>) -> EmptyView)?,
+            customFooter: { context in
+                Color.clear.onChange(of: context.progress, initial: true) { _, progress in observed.append(progress) }
+            },
+            content: { page in
+                pageBuilds += 1
+                return Text(page.title)
+            },
+            scroll: scroll, selection: .constant(0)
+        )
+        let host = HostedView(
+            content.designSwipeHint(.disabled), size: CGSize(width: 320, height: 240))
+        defer { host.close() }
+        try await waitUntil { scroll.viewportWidth == 320 && observed.last == 0 }
+        #expect(host.waitForStableRender())
+        #expect(pageBuilds > 0)
+
+        pageBuilds = 0
+        for progress in [0.2, 0.4, 0.6] {
+            scroll.pageProgress = progress
+            try await waitUntil { observed.last == progress }
         }
-        try #require(condition())
+        #expect(pageBuilds == 0)
+    }
+
+    @Test(
+        "Progress is a whole number on every resting page, with and without insets",
+        arguments: [LayoutDirection.leftToRight, .rightToLeft], [0, 24] as [CGFloat]
+    )
+    func restingProgress(layoutDirection: LayoutDirection, inset: CGFloat) async throws {
+        // SwiftUI itself places a middle page off its resting offset in an inset right-to-left
+        // scroll view, with or without this component, so check only the ends there.
+        let pages = layoutDirection == .rightToLeft && inset > 0 ? [0, 2] : [0, 1, 2]
+        for page in pages {
+            let scroll = TitledPageScrollState()
+            scroll.pageProgress = -1
+            let host = HostedView(
+                makePagedContent(makePages(3), selection: .constant(page), scroll: scroll)
+                    .designSwipeHint(.disabled)
+                    .safeAreaPadding(.leading, inset)
+                    .safeAreaPadding(.trailing, inset * 2)
+                    .environment(\.layoutDirection, layoutDirection),
+                size: CGSize(width: 320, height: 240)
+            )
+            defer { host.close() }
+            #expect(host.waitForStableRender())
+            #expect(abs(scroll.pageProgress - CGFloat(page)) < 0.01, "page \(page): \(scroll.pageProgress)")
+        }
+    }
+
+    @Test("Many page dots do not widen the pager", arguments: [PaginationIndicatorStyle.dots, .bar])
+    func indicatorKeepsPagerWidth(style: PaginationIndicatorStyle) throws {
+        var width: CGFloat?
+        renderForCoverage(
+            TitledPageView(makePages(60), selection: .constant(30), title: \.title) { Text($0.title) }
+                .indicatorStyle(style)
+                .designSwipeHint(.disabled)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.width
+                } action: {
+                    width = $0
+                }
+        )
+        #expect(width == 320)
+    }
+
+    @Test("The swipe hint peeks, returns, and re-enables scrolling")
+    func swipeHintPlays() async throws {
+        let defaults = UserDefaults.standard
+        let storageKey = TitledPageSwipeHintHistory.storageKey
+        let previousValue = defaults.object(forKey: storageKey)
+        defaults.removeObject(forKey: storageKey)
+        defer { defaults.set(previousValue, forKey: storageKey) }
+
+        let scroll = TitledPageScrollState()
+        let content = makePagedContent(makePages(2), selection: .constant(0), scroll: scroll)
+        let host = HostedView(content.designSwipeHint(.disabled), size: CGSize(width: 320, height: 240))
+        defer { host.close() }
+        try await waitUntil { scroll.viewportWidth > 0 }
+
+        await content.playSwipeHintIfNeeded(reduceMotion: false)
+        #expect(defaults.bool(forKey: storageKey))
+        #expect(scroll.isHintPlaying)
+        #expect(scroll.hintOffset == -DefaultTheme().spacing.fiveUnits)
+        #expect(scroll.progress > 0)
+
+        try await waitUntil { !scroll.isHintPlaying }
+        #expect(scroll.hintOffset == 0)
+        #expect(scroll.progress == 0)
+    }
+
+    @Test("Reduce Motion skips the swipe hint without using it up")
+    func swipeHintRespectsReduceMotion() async {
+        let scroll = TitledPageScrollState()
+        await makePagedContent(makePages(2), selection: .constant(0), scroll: scroll)
+            .playSwipeHintIfNeeded(reduceMotion: true)
+        #expect(!scroll.isHintPlaying)
+        #expect(scroll.hintOffset == 0)
     }
 }
 
@@ -982,19 +1019,20 @@ func noneHeaderDoesNotRenderNeighbors() throws {
         [PagedFixturePage(id: 0, title: "Current"), PagedFixturePage(id: 1, title: "Much longer changed neighbor")],
         id: \.id, title: \.title
     )
+    let position = TitledPagePosition(scroll: TitledPageScrollState(), activeIndex: 0, isSnapped: false)
     let firstRenderer = ImageRenderer(
         content:
             TitledPageViewHeader(
-                resolved: style, entries: first.header, progress: 0, activeIndex: 0,
-                viewportWidth: 320, reduceMotion: false, onJump: { _ in }
+                resolved: style, entries: first.header, position: position,
+                reduceMotion: false, onJump: { _ in }
             )
             .frame(width: 320, height: 60)
     )
     let secondRenderer = ImageRenderer(
         content:
             TitledPageViewHeader(
-                resolved: style, entries: changed.header, progress: 0, activeIndex: 0,
-                viewportWidth: 320, reduceMotion: false, onJump: { _ in }
+                resolved: style, entries: changed.header, position: position,
+                reduceMotion: false, onJump: { _ in }
             )
             .frame(width: 320, height: 60)
     )

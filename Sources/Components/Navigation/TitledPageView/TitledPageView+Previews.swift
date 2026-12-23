@@ -45,8 +45,7 @@ private let titledPageViewPreviewPages: [TitledPageViewPreviewPage] = [
         TitledPageView(
             titledPageViewPreviewPages,
             selection: $selection,
-            title: \TitledPageViewPreviewPage.title,
-            indicatorStyle: .bar
+            title: \TitledPageViewPreviewPage.title
         ) { page in
             VStack(spacing: theme.spacing.oneUnit) {
                 Image(systemName: page.symbol)
@@ -58,6 +57,7 @@ private let titledPageViewPreviewPages: [TitledPageViewPreviewPage] = [
             .designCardSurface()
             .padding(.horizontal, theme.spacing.oneUnit)
         }
+        .indicatorStyle(.bar)
         .frame(height: 240)
         .padding(theme.spacing.twoUnits)
     }
@@ -95,8 +95,7 @@ private let titledPageViewPreviewPages: [TitledPageViewPreviewPage] = [
             TitledPageView(
                 titledPageViewPreviewPages,
                 selection: $selection,
-                title: \TitledPageViewPreviewPage.title,
-                indicatorStyle: .dots
+                title: \TitledPageViewPreviewPage.title
             ) { page in
                 VStack(spacing: theme.spacing.oneUnit) {
                     Image(systemName: page.symbol)

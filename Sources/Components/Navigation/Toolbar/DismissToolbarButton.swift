@@ -7,16 +7,12 @@ import SwiftUI
 /// ``accessibilityHint(_:)``.
 public struct DismissToolbarButton: ToolbarContent {
     private let action: () -> Void
-    private(set) var accessibility: ControlAccessibility
+    private(set) var accessibility = ControlAccessibility()
 
     /// Creates a dismiss toolbar button.
-    /// - Parameters:
-    ///   - accessibilityIdentifier: Optional identifier for UI automation. `nil` keeps the
-    ///     system default.
-    ///   - action: Closure invoked on tap.
-    public init(accessibilityIdentifier: String? = nil, action: @escaping () -> Void) {
+    /// - Parameter action: Closure invoked on tap.
+    public init(action: @escaping () -> Void) {
         self.action = action
-        self.accessibility = ControlAccessibility(identifier: accessibilityIdentifier)
     }
 
     public var body: some ToolbarContent {

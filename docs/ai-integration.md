@@ -215,11 +215,10 @@ derived from the conformer's own slot, so a custom `Typography` inherits the who
 for these instead of re-weighting a slot inline at the call site.
 
 `TypographySlot` names any one of those members (base slot or weight variant) as a
-type-safe value, and `DesignText("…", slot: .headlineSemibold)` renders a string in that
-slot's font — the call-site-safe alternative to passing a raw `Font`. `DesignText` applies
-font only; compose `.foregroundStyle(…)` yourself. Use `DesignText(verbatim:slot:)` for
-strings that must not be localized. `TypographySlot.font(_:)` resolves the `Font` directly
-when a view needs the value.
+type-safe value, and `Text("…").typography(.headlineSemibold)` sets a view in that slot's
+font — the call-site-safe alternative to passing a raw `Font`. `typography(_:)` applies
+font only; compose `.foregroundStyle(…)` yourself. `TypographySlot.font(_:)` resolves the
+`Font` directly when a view needs the value.
 
 `Typography` requires `controlUIFont` on UIKit platforms and `controlNSFont` on AppKit.
 Provide those native fonts in custom conformers; picker triggers dispatch through the protocol.
@@ -461,23 +460,32 @@ Segmented picker (horizontal, single-selection; scrolls with fading edges when o
     }
 
 Paging:
-    TitledPageView(pages, selection: $selectedID, title: \.title,
-                   titleAlignment: .automatic, indicatorStyle: .dots) { page in
+    TitledPageView(pages, selection: $selectedID, title: \.title) { page in
         PageContent(page: page)
     }
+    // both optional; shown with their defaults
+    .titleAlignment(.automatic)
+    .indicatorStyle(.dots)
     .designPaginationStyle(.init(peekDirection: .unidirectional))
     .designSwipeHint(.init(isEnabled: true, delay: 0.6, distance: nil))
 
-    TitledPageView(pages, selection: $selectedID, title: \.title) { context in
-        Text(context.currentTitle)
-    } footerContent: { context in
-        Button("Next") { context.selectPage(context.activeIndex + 1) }
-    } content: { page in
+    TitledPageView(pages, selection: $selectedID, title: \.title) { page in
         PageContent(page: page)
     }
+    .titleContent { context in
+        Text(context.currentTitle)
+    }
+    .footerContent { context in
+        Button("Next") { context.selectPage(context.activeIndex + 1) }
+    }
 
-The keyed initializer adds `id: KeyPath<Element, ID>` before `title:`. You may provide only
-`titleContent:` (with `indicatorStyle:`) or only `footerContent:` (with `titleAlignment:`).
+The keyed initializer adds `id: KeyPath<Element, ID>` before `title:`. `titleAlignment`,
+`indicatorStyle`, `titleContent`, and `footerContent` are methods of `TitledPageView`, so call them
+before any other view modifier. `titleContent` replaces the title strip and `footerContent` the indicator;
+use either or both. Their builders run again as the scroll progress changes, but page content does not,
+so keep them inexpensive. `context.progress` can pass either end slightly while a page rubber-bands.
+Dots move closer together as pages are added; when they no longer fit, only those around the active page
+are shown, with a smaller dot at each end that hides more.
 The binding uses stable page IDs, never collection offsets. Identity lookup metadata is prepared
 from the current collection outside scroll updates. Titles are read from live models during rendering,
 including properties on `@Observable` page models. Duplicate IDs log faults and keep the first page.
@@ -494,7 +502,8 @@ Carousel row (horizontal, browse-only; reveals a sliver of the next item; items 
     // Identifiable convenience
     CarouselRow(apps) { app in FeaturedCard(app) }
     CarouselRow(values, id: \.self, sizing: .peek(visibleCount: 2)) { v in Card(v) }
-    CarouselRow(apps) { app, index in IndexedCard(app, index: index) }
+    // the form that also passes each item's position takes an explicit id
+    CarouselRow(apps, id: \.id) { app, index in IndexedCard(app, index: index) }
     CarouselRow(icons, sizing: .fixedWidth(120), snapping: .free) { i in Tile(i) }
     // stacked rows require rowHeight
     CarouselRow(apps, rows: 2, rowHeight: 180) { app in Card(app) }
@@ -511,6 +520,10 @@ Carousel board (App-Store-style two-directional layout: vertical shelves, each s
                       sizing: .fixedWidth(120), onSeeAll: { openAll() }) { app in IconTile(app) }
         CarouselShelf("Continue Watching", items: videos, rows: 2, rowHeight: 180,
                       titleFont: .title3) { video in VideoCard(video) }
+        // spacing, snapping, and item positions work as in CarouselRow
+        CarouselShelf("Ranked", items: apps, id: \.id, spacing: 8, snapping: .free) { app, index in
+            RankedCard(app, rank: index + 1)
+        }
         // different item TYPE
         CarouselShelf("Top Stories", items: stories) { story in ArticleCard(story) }
         // fully custom row
@@ -524,7 +537,8 @@ Container:
     Container(style: .card) { content }
     // styles: .plain | .card (default) | .elevated (shadow) | .outlined
 
-Flip card (two-sided flashcard; tap or VoiceOver "Flip" action toggles it):
+Flip card (two-sided flashcard; one button named by the visible face; tap, activate, or Space/Return
+with keyboard focus toggles it; the hidden face takes no input):
     // self-managing — tracks its own flipped state
     FlipCard {
         Text("Bonjour")
@@ -538,7 +552,8 @@ Flip card (two-sided flashcard; tap or VoiceOver "Flip" action toggles it):
     FlipCard(animation: .spring(duration: 0.5)) { front } back: { back }
     // axis: .horizontal (default, sweeps left/right) | .vertical (sweeps top/bottom)
     // animation: defaults to theme.motion.standardAnimation when omitted
-    // Each face is wrapped in a card surface; Reduce Motion replaces the 3D flip with a cross-fade.
+    // Each face is wrapped in a card surface; Reduce Motion replaces the 3D flip, and any
+    // animation: override, with a short cross-fade.
 
 Disclosure card (summary remains visible; detail expands inline):
     DisclosureCard(isExpanded: $isExpanded) { summary } detail: { detail }
@@ -584,6 +599,7 @@ Async state container:
 
 Chat:
     ChatBubbleView(role: .user, content: "Hello")
+    // assistant content is Markdown: inline styles, plus paragraphs, lists, and code blocks as lines
     ChatBubbleView(role: .assistant, content: "Hi there")
     TypingIndicatorBubbleView()
     // structured-or-plain assistant bubble: renders `## ` sections when >= 2 are parsed, else falls back to plain markdown
@@ -598,14 +614,14 @@ Assistant conversation UI (streaming chat feature: quick-action chips + turn log
         // state: .idle | .streaming(String) | .complete(String) | .error(String)
         userLabel: { $0.actionLabel }, responseState: { $0.state },
         retryTitle: "Retry",
-        // optional, identifies every error turn's retry button for UI automation
-        retryAccessibilityIdentifier: "chat.retry",
         onRetry: { retry($0.id) },
         // optional, for structured completed responses
         autoPromotingHeadings: ["Summary", "Details"],
         // optional, RTL message text in an LTR app
         contentLayoutDirection: .rightToLeft
     )
+    // optional, identifies every error turn's retry button for UI automation
+    .retryAccessibilityIdentifier("chat.retry")
     // Actions must be Identifiable. Each action can be available, used, disabled, or hidden.
     // Overflowing chips scroll horizontally with a fading edge. Unused chips that cannot be selected
     // (disabled, isInteractionEnabled: false, or .disabled(true)) use theme.colors.disabled.
@@ -630,6 +646,7 @@ Assistant conversation UI (streaming chat feature: quick-action chips + turn log
             onStart: { startDictation() }, onStop: { stopDictation() }
         )
     ) { send(draft) }
+    // .quoted wraps the body in the environment locale's quotation marks
     AssistantContextCard(title: "Example item", highlight: "Label", bodyText: "The sentence this item appeared in.", bodyStyle: .quoted, footnote: "From: Reference source")
     AssistantStatusBanner(message: "The assistant is temporarily unavailable.")
     AssistantUnavailableBanner(reason: "Turn on X in Settings to use this.", settingsAction: .init(title: "Open Settings", action: { openSettings() }))
@@ -671,9 +688,9 @@ Modifiers:
     // font + color from theme
     .designTextStyle(.headline)
     // text roles: .title | .headline | .body | .secondary | .caption | .error
-    // full type scale (font only, no color): DesignText("Label", slot: .title3Semibold)
-    // slot: one case per Typography member (base slots + weight ladder); DesignText(verbatim:slot:) for un-localized
-    // card surface with a selected state
+    // full type scale (font only, no color); one slot per Typography member (base slots + weight ladder)
+    .typography(.title3Semibold)
+    // card surface with a selected state: primary outline, selected trait, Reduce Transparency aware
     .designSelectableCardSurface(isSelected: true)
     // glass on iOS/macOS 26+, .ultraThinMaterial below
     .designAdaptiveSurface()
@@ -764,7 +781,7 @@ Use the showcase for reference, not reuse:
 
 - Components include VoiceOver support out of the box (labels, traits, hidden decorations, Reduce Motion, adjustable/scroll actions on paged + segmented controls).
 - `ConfirmToolbarButton` pins to the trailing edge on iOS 27+ (`.topBarPinnedTrailing`, falling back to `.topBarTrailing`) and uses `.confirmationAction` elsewhere; `DismissToolbarButton` uses `.cancellationAction` on every platform.
-- Buttons a component renders internally take optional automation identifiers and hints, since you cannot apply modifiers to them: `DismissToolbarButton(accessibilityIdentifier:action:)`, `ConfirmToolbarButton(…, accessibilityIdentifier:, …)` and `AssistantConversationList(…, retryAccessibilityIdentifier:, …)`, or the builder form `DismissToolbarButton { … }.accessibilityIdentifier("sheet.close").accessibilityHint("Discards changes")` (`.retryAccessibilityIdentifier(_:)` / `.retryAccessibilityHint(_:)` on the list). `nil` (the default) keeps the system's own identifier. Hints are rendered verbatim, so pass localized text.
+- Buttons a component renders internally take optional automation identifiers and hints, since you cannot apply modifiers to them. Set them with methods of the component: `DismissToolbarButton { … }.accessibilityIdentifier("sheet.close").accessibilityHint("Discards changes")`, the same two on `ConfirmToolbarButton`, and `.retryAccessibilityIdentifier(_:)` / `.retryAccessibilityHint(_:)` on `AssistantConversationList`. `nil` (the default) keeps the system's own identifier. Hints are rendered verbatim, so pass localized text.
 - The package localizes only its own chrome (dismiss button, loading/typing announcements, error prefix, paginator + clear-search labels, questionnaire Back/Next/Done/Skip/Optional/progress labels, chat-composer placeholder, field name + send/voice button labels, floating action expanded/collapsed states) via a String Catalog in `Bundle.module`; supported locales are translated and validated in CI.
 - Content you pass in is rendered verbatim and is your app's responsibility to localize: `ThemeButton` titles, `SearchBar` and `ChatComposer` placeholders, `SelectionNode` titles, `TextInputField` titles and messages, `QuestionnaireQuestion` prompts/details/option titles/unit labels/boolean titles, `ListRow` text, `AvatarView` names, `ConfirmToolbarButton` accessibility label. Pass already-localized values (e.g. `String(localized:)`).
 

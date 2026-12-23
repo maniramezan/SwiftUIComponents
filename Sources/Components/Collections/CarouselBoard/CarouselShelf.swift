@@ -52,6 +52,10 @@ public struct CarouselShelf: CarouselShelfConvertible {
     ///   - actionLabel: Optional trailing action title (e.g. "See All"). The
     ///     action appears only when both this and `onSeeAll` are non-`nil`.
     ///   - sizing: How each item is sized. Defaults to a single peeking item.
+    ///   - spacing: The gap between items and the leading/trailing inset. When
+    ///     `nil` (the default), the theme's `spacing.twoUnits` is used.
+    ///   - snapping: How the row settles after a drag. Defaults to
+    ///     ``CarouselSnapping/viewAligned``.
     ///   - onSeeAll: Optional handler for the trailing action.
     ///   - rows: The number of stacked rows items flow into. Defaults to `1`.
     ///   - rowHeight: The height of one row; required when `rows` > `1`.
@@ -66,27 +70,87 @@ public struct CarouselShelf: CarouselShelfConvertible {
         id: KeyPath<Item, ID>,
         actionLabel: String? = nil,
         sizing: CarouselItemSizing = .peek(),
+        spacing: CGFloat? = nil,
+        snapping: CarouselSnapping = .viewAligned,
         onSeeAll: (() -> Void)? = nil,
         rows: Int = 1,
         rowHeight: CGFloat? = nil,
         titleFont: Font? = nil,
         @ViewBuilder content: @escaping (Item) -> ItemContent
     ) {
-        self.title = title
-        self.actionLabel = actionLabel
-        self.onSeeAll = onSeeAll
-        self.titleFont = titleFont
-        self.shelfID = shelfID ?? AnyHashable(title)
-        self.makeRow = {
-            AnyView(
-                CarouselRow(
-                    items,
-                    id: id,
-                    sizing: sizing,
-                    rows: rows,
-                    rowHeight: rowHeight,
-                    content: content
-                )
+        self.init(
+            title,
+            shelfID: shelfID,
+            items: items,
+            id: id,
+            actionLabel: actionLabel,
+            sizing: sizing,
+            spacing: spacing,
+            snapping: snapping,
+            onSeeAll: onSeeAll,
+            rows: rows,
+            rowHeight: rowHeight,
+            titleFont: titleFont,
+            indexedContent: { item, _ in content(item) }
+        )
+    }
+
+    /// Creates a data-backed shelf whose content also receives each item's position.
+    ///
+    /// - Parameters:
+    ///   - title: The shelf's header title. Rendered verbatim — localize before
+    ///     passing.
+    ///   - shelfID: Stable identity for this shelf. When `nil`, the title is used.
+    ///     Supply an explicit unique value when titles can change or repeat.
+    ///   - items: The items shown in the shelf's row.
+    ///   - id: A key path to a stable, hashable identifier for each item. Pass
+    ///     `\.id` for `Identifiable` items.
+    ///   - actionLabel: Optional trailing action title (e.g. "See All"). The
+    ///     action appears only when both this and `onSeeAll` are non-`nil`.
+    ///   - sizing: How each item is sized. Defaults to a single peeking item.
+    ///   - spacing: The gap between items and the leading/trailing inset. When
+    ///     `nil` (the default), the theme's `spacing.twoUnits` is used.
+    ///   - snapping: How the row settles after a drag. Defaults to
+    ///     ``CarouselSnapping/viewAligned``.
+    ///   - onSeeAll: Optional handler for the trailing action.
+    ///   - rows: The number of stacked rows items flow into. Defaults to `1`.
+    ///   - rowHeight: The height of one row; required when `rows` > `1`.
+    ///   - titleFont: Optional override for the header title's font. When
+    ///     `nil` (the default), ``SectionHeader``'s standard font is used.
+    ///   - indexedContent: A view builder invoked with each item and its current
+    ///     zero-based position in `items`.
+    @MainActor
+    public init<Item, ID: Hashable, ItemContent: View>(
+        _ title: String,
+        shelfID: AnyHashable? = nil,
+        items: [Item],
+        id: KeyPath<Item, ID>,
+        actionLabel: String? = nil,
+        sizing: CarouselItemSizing = .peek(),
+        spacing: CGFloat? = nil,
+        snapping: CarouselSnapping = .viewAligned,
+        onSeeAll: (() -> Void)? = nil,
+        rows: Int = 1,
+        rowHeight: CGFloat? = nil,
+        titleFont: Font? = nil,
+        @ViewBuilder indexedContent: @escaping (Item, Int) -> ItemContent
+    ) {
+        self.init(
+            title,
+            shelfID: shelfID,
+            actionLabel: actionLabel,
+            onSeeAll: onSeeAll,
+            titleFont: titleFont
+        ) {
+            CarouselRow(
+                items,
+                id: id,
+                sizing: sizing,
+                spacing: spacing,
+                snapping: snapping,
+                rows: rows,
+                rowHeight: rowHeight,
+                indexedContent: indexedContent
             )
         }
     }
@@ -103,6 +167,10 @@ public struct CarouselShelf: CarouselShelfConvertible {
     ///   - actionLabel: Optional trailing action title (e.g. "See All"). The
     ///     action appears only when both this and `onSeeAll` are non-`nil`.
     ///   - sizing: How each item is sized. Defaults to a single peeking item.
+    ///   - spacing: The gap between items and the leading/trailing inset. When
+    ///     `nil` (the default), the theme's `spacing.twoUnits` is used.
+    ///   - snapping: How the row settles after a drag. Defaults to
+    ///     ``CarouselSnapping/viewAligned``.
     ///   - onSeeAll: Optional handler for the trailing action.
     ///   - rows: The number of stacked rows items flow into. Defaults to `1`.
     ///   - rowHeight: The height of one row; required when `rows` > `1`.
@@ -115,6 +183,8 @@ public struct CarouselShelf: CarouselShelfConvertible {
         items: [Item],
         actionLabel: String? = nil,
         sizing: CarouselItemSizing = .peek(),
+        spacing: CGFloat? = nil,
+        snapping: CarouselSnapping = .viewAligned,
         onSeeAll: (() -> Void)? = nil,
         rows: Int = 1,
         rowHeight: CGFloat? = nil,
@@ -128,6 +198,8 @@ public struct CarouselShelf: CarouselShelfConvertible {
             id: \.id,
             actionLabel: actionLabel,
             sizing: sizing,
+            spacing: spacing,
+            snapping: snapping,
             onSeeAll: onSeeAll,
             rows: rows,
             rowHeight: rowHeight,

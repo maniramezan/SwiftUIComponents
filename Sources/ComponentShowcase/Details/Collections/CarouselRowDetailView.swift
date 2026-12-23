@@ -2,7 +2,7 @@ import Components
 import DesignSystem
 import SwiftUI
 
-/// Showcases ``CarouselRow`` across its sizing and snapping options.
+/// Showcases ``CarouselRow`` across its sizing, snapping, and row options.
 struct CarouselRowDetailView: View {
 
     fileprivate struct Item: Identifiable {
@@ -10,100 +10,99 @@ struct CarouselRowDetailView: View {
         let title: String
     }
 
-    private let items: [Item] = (1...10).map { Item(id: $0, title: "Item \($0)") }
-    private let tags: [Item] = [
-        Item(id: 1, title: "Short"),
-        Item(id: 2, title: "A longer tag"),
-        Item(id: 3, title: "Mid"),
-        Item(id: 4, title: "Another longer one"),
-        Item(id: 5, title: "Tiny"),
-        Item(id: 6, title: "Medium length"),
-    ]
+    private enum Sizing: String, CaseIterable {
+        case peek = "Peek"
+        case fixedWidth = "Fixed width"
+        case intrinsic = "Intrinsic"
+    }
 
-    @State private var sizing = 0
+    private static let items: [Item] = (1...20).map { index in
+        Item(id: index, title: index.isMultiple(of: 3) ? "A longer item \(index)" : "Item \(index)")
+    }
+
+    @State private var sizing = Sizing.peek
     @State private var count = 8
     @State private var visibleCount = 1
     @State private var peek = 32.0
     @State private var width = 120.0
     @State private var spacing = 16.0
     @State private var rows = 1
-    @State private var rowHeight = 80.0
+    @State private var rowHeight = 120.0
     @State private var snaps = true
+    @State private var showsPosition = false
+    @State private var isReversed = false
+    @State private var isRightToLeft = false
     @Environment(\.designTheme) private var theme
+
+    private var itemSizing: CarouselItemSizing {
+        switch sizing {
+        case .peek: .peek(visibleCount: visibleCount, peek: peek)
+        case .fixedWidth: .fixedWidth(width)
+        case .intrinsic: .fitContent
+        }
+    }
+
+    private var items: [Item] {
+        let items = Self.items.prefix(count)
+        return isReversed ? items.reversed() : Array(items)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.twoUnits) {
-            ShowcaseSection("Playground") {
+            ShowcaseSection("Result") {
                 CarouselRow(
-                    Array(items.prefix(count)),
-                    sizing: sizing == 0
-                        ? .peek(visibleCount: visibleCount, peek: peek)
-                        : sizing == 1 ? .fixedWidth(width) : .fitContent,
-                    spacing: spacing, snapping: snaps ? .viewAligned : .free,
-                    rows: rows, rowHeight: rowHeight
-                ) { item in
-                    Text(item.title).padding().frame(maxWidth: .infinity).frame(height: rowHeight).designCardSurface()
+                    items, id: \.id, sizing: itemSizing, spacing: spacing,
+                    snapping: snaps ? .viewAligned : .free, rows: rows, rowHeight: rowHeight
+                ) { item, position in
+                    CarouselRowDetailCard(
+                        title: showsPosition ? "\(position): \(item.title)" : item.title, height: rowHeight)
                 }
+                .environment(\.layoutDirection, isRightToLeft ? .rightToLeft : .leftToRight)
+            }
+            ShowcaseSection("Sizing") {
                 ShowcasePicker("Sizing", selection: $sizing) {
-                    Text("Peek").tag(0)
-                    Text("Fixed width").tag(1)
-                    Text("Intrinsic").tag(2)
+                    ForEach(Sizing.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
-                Stepper("Items: \(count)", value: $count, in: 0...10)
-                Stepper("Visible columns: \(visibleCount)", value: $visibleCount, in: 1...4)
-                Stepper("Rows: \(rows)", value: $rows, in: 1...4)
-                LabeledContent("Peek") { Slider(value: $peek, in: 0...80) }
-                LabeledContent("Item width") { Slider(value: $width, in: 44...240) }
+                switch sizing {
+                case .peek:
+                    Stepper("Visible columns: \(visibleCount)", value: $visibleCount, in: 1...4)
+                    LabeledContent("Peek") { Slider(value: $peek, in: 0...80) }
+                case .fixedWidth:
+                    LabeledContent("Item width") { Slider(value: $width, in: 44...240) }
+                case .intrinsic:
+                    EmptyView()
+                }
                 LabeledContent("Spacing") { Slider(value: $spacing, in: 0...40) }
+                Stepper("Rows: \(rows)", value: $rows, in: 1...4)
                 LabeledContent("Row height") { Slider(value: $rowHeight, in: 44...160) }
+            }
+            ShowcaseSection("Behavior") {
+                Stepper("Items: \(count)", value: $count, in: 0...Self.items.count)
                 Toggle("Snap to items", isOn: $snaps)
-            }
-
-            ShowcaseSection("Peek — one item, next sliver visible") {
-                CarouselRow(items, sizing: .peek(visibleCount: 1)) { item in
-                    CarouselRowDetailCard(item: item, height: 160)
-                }
-            }
-
-            ShowcaseSection("Peek — two items visible") {
-                CarouselRow(items, sizing: .peek(visibleCount: 2)) { item in
-                    CarouselRowDetailCard(item: item, height: 120)
-                }
-            }
-
-            ShowcaseSection("Fixed width — free scroll, edge fade") {
-                CarouselRow(items, sizing: .fixedWidth(120), snapping: .free) { item in
-                    CarouselRowDetailCard(item: item, height: 120)
-                }
-            }
-
-            ShowcaseSection("Fit content — intrinsic widths") {
-                CarouselRow(tags, sizing: .fitContent, snapping: .free) { tag in
-                    Text(tag.title)
-                        .designTextStyle(.body)
-                        .padding(.horizontal, theme.spacing.twoUnits)
-                        .padding(.vertical, theme.spacing.oneAndHalfUnits)
-                        .designCapsuleSurface()
-                }
+                Toggle("Show positions", isOn: $showsPosition)
+                Toggle("Reverse items", isOn: $isReversed)
+                Toggle("Right-to-Left", isOn: $isRightToLeft)
             }
         }
     }
 }
 
 private struct CarouselRowDetailCard: View {
-    let item: CarouselRowDetailView.Item
+    let title: String
     let height: CGFloat
 
     @Environment(\.designTheme) private var theme
 
     var body: some View {
-        RoundedRectangle(cornerRadius: theme.radius.oneAndHalfUnits, style: .continuous)
-            .fill(theme.colors.containerSecondary)
+        Text(title)
+            .designTextStyle(.headline)
+            .padding(.horizontal, theme.spacing.twoUnits)
+            .frame(maxWidth: .infinity)
             .frame(height: height)
-            .overlay {
-                Text(item.title)
-                    .designTextStyle(.headline)
-            }
+            .background(
+                theme.colors.containerSecondary,
+                in: .rect(cornerRadius: theme.radius.oneAndHalfUnits, style: .continuous)
+            )
             .overlay {
                 RoundedRectangle(cornerRadius: theme.radius.oneAndHalfUnits, style: .continuous)
                     .strokeBorder(theme.colors.border, lineWidth: theme.stroke.hairline)

@@ -11,8 +11,8 @@ func displayComponentsAreConstructible() {
         Text("Content")
     }
     _ = Badge("Beta")
-    _ = DesignText("Localized label", slot: .headlineSemibold)
-    _ = DesignText(verbatim: "Verbatim label", slot: .captionSemibold)
+    _ = Text("Label")
+        .typography(.headlineSemibold)
         .foregroundStyle(Color.secondary)
     _ = FlowLayout(spacing: 8, lineSpacing: 8) {
         Text("A")

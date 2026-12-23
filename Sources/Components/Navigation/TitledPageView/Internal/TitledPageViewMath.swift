@@ -113,14 +113,42 @@ enum TitledPageViewMath {
         }
     }
 
+    /// Places a title that is shown alone, without neighbors to slide between.
+    ///
+    /// - Parameters:
+    ///   - alignment: The resolved title alignment. Explicit alignments always win.
+    ///   - pageCount: The number of pages. By default the title of an only page rests at the
+    ///     leading edge, and titles that replace each other in place are centered.
+    nonisolated static func restingTitleAlignment(
+        for alignment: TitledPageTitleAlignment, pageCount: Int
+    ) -> Alignment {
+        switch alignment {
+        case .leading: .leading
+        case .trailing: .trailing
+        case .center: .center
+        case .automatic, .hidden: pageCount > 1 ? .center : .leading
+        }
+    }
+
     // MARK: - Selection / paging helpers
 
-    /// Converts a raw horizontal scroll offset into a continuous page
-    /// progress value (page 0 → 0, page 1 → 1, …). Guards against zero
-    /// viewport widths.
-    nonisolated static func progress(contentOffsetX: CGFloat, viewportWidth: CGFloat) -> CGFloat {
-        guard viewportWidth > 0 else { return 0 }
-        return contentOffsetX / viewportWidth
+    /// Converts a scroll position into a continuous page position (first page → 0, second → 1, …).
+    /// Returns `0` before the scroll view has a width.
+    nonisolated static func progress(in geometry: ScrollGeometry, layoutDirection: LayoutDirection) -> CGFloat {
+        // Each page is as wide as the container, which leaves out content insets such as a safe area.
+        let pageWidth = geometry.containerSize.width
+        guard pageWidth > 0 else { return 0 }
+        // The first page rests one leading inset before the content. In right-to-left layouts the
+        // reported offset is also too large by the total inset; see `ScrollLayoutMath.edgeOverflow`.
+        let insets = geometry.contentInsets
+        let restingOffset = layoutDirection == .rightToLeft ? insets.trailing : -insets.leading
+        return (geometry.contentOffset.x - restingOffset) / pageWidth
+    }
+
+    /// The offset of the bar indicator's thumb, which reaches the end of its travel on the last page.
+    nonisolated static func barThumbOffset(progress: CGFloat, count: Int, travel: CGFloat) -> CGFloat {
+        guard count > 1 else { return 0 }
+        return min(max(progress / CGFloat(count - 1), 0), 1) * max(0, travel)
     }
 
     /// Returns the index `from + step` clamped to `0 ..< count`. Returns
@@ -129,15 +157,6 @@ enum TitledPageViewMath {
         guard count > 0 else { return from }
         let raw = from + step
         return max(0, min(count - 1, raw))
-    }
-
-    /// Converts an accessibility scroll edge into a logical page delta.
-    ///
-    /// Leading/trailing edges are layout-direction aware because the next page
-    /// appears on the leading edge in right-to-left layouts. Delegates to the
-    /// shared ``ScrollLayoutMath``.
-    nonisolated static func accessibilityStep(for edge: Edge, layoutDirection: LayoutDirection) -> Int {
-        ScrollLayoutMath.accessibilityStep(for: edge, layoutDirection: layoutDirection)
     }
 
     /// Whether the indicator subview should render at all. Hidden styles

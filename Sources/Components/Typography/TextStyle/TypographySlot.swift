@@ -6,8 +6,8 @@ import SwiftUI
 /// Reach for a slot wherever a component or call site would otherwise hand-pick a raw
 /// `Font` value: the slot names the semantic rung of the type scale and leaves the
 /// concrete `Font` to whichever `Typography` the surrounding `.designTheme(_:)`
-/// installs. ``DesignText`` renders a string in a chosen slot; ``TypographySlot/font(_:)``
-/// resolves the `Font` directly when a view needs the value itself.
+/// installs. `View.typography(_:)` applies a slot's font to a view;
+/// ``TypographySlot/font(_:)`` resolves the `Font` directly when a view needs the value itself.
 ///
 /// Every case maps one-to-one to a member of the `Typography` protocol — the fifteen
 /// base slots plus the fourteen weight-ladder variants derived from them — so a custom
@@ -111,5 +111,46 @@ public enum TypographySlot: Sendable, CaseIterable {
         case .captionBold: typography.captionBold
         case .caption2Bold: typography.caption2Bold
         }
+    }
+}
+
+/// Applies a slot's themed font. See `typography(_:)`.
+private struct SlotFont: ViewModifier {
+    let slot: TypographySlot
+    @Environment(\.designTheme) private var theme
+
+    func body(content: Content) -> some View {
+        content.font(slot.font(theme.typography))
+    }
+}
+
+public extension View {
+    /// Applies the font the active theme's `Typography` gives a slot, and nothing else.
+    ///
+    /// Use it for a rung of the type scale with your own color; use `designTextStyle(_:)`
+    /// when the text has a semantic role that also decides its color.
+    ///
+    /// ```swift
+    /// Text("Weekly summary")
+    ///     .typography(.title3Semibold)
+    /// ```
+    ///
+    /// - Parameter slot: The rung of the type scale to use.
+    func typography(_ slot: TypographySlot) -> some View {
+        modifier(SlotFont(slot: slot))
+    }
+}
+
+#Preview("Typography Slots") {
+    PreviewContent { theme in
+        VStack(alignment: .leading, spacing: theme.spacing.oneUnit) {
+            Text("Large title").typography(.largeTitle)
+            Text("Headline").typography(.headline)
+            Text("Body copy sets the baseline").typography(.body)
+            Text("Semibold caption")
+                .typography(.captionSemibold)
+                .foregroundStyle(theme.colors.textSecondary)
+        }
+        .padding(theme.spacing.twoUnits)
     }
 }

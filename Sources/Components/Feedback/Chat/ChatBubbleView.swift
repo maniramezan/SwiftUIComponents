@@ -12,9 +12,9 @@ import SwiftUI
 /// ```
 ///
 /// When `isTyping == true` and `content` is empty, the body is replaced with
-/// an animated `TypingDotsView`. Otherwise, content is rendered as `Text`,
-/// using `AttributedString(markdown:)` for the assistant role so that bold,
-/// italics, lists, and inline code render with formatting.
+/// an animated `TypingDotsView`. Otherwise, content is rendered as `Text`.
+/// Assistant content is read as Markdown: bold, italics, links and inline code
+/// are formatted, and paragraphs, lists and code blocks keep their line breaks.
 ///
 /// For richer bodies — structured sections, inline embeds, tool-call cards —
 /// use `ChatBubble` and supply your own content.
@@ -72,9 +72,28 @@ private struct ChatBubbleContent: View {
         if isTyping, content.isEmpty {
             TypingDotsView()
         } else if role == .assistant {
-            Text(AttributedString(markdownOrPlainText: content))
+            MarkdownText(source: content)
         } else {
             Text(content)
+        }
+    }
+}
+
+/// Markdown text that is parsed when its source changes, not each time it is drawn.
+private struct MarkdownText: View {
+    let source: String
+    @State private var parsed: (source: String, text: AttributedString)?
+
+    var body: some View {
+        Group {
+            if let parsed, parsed.source == source {
+                Text(parsed.text)
+            } else {
+                Text(source)
+            }
+        }
+        .onChange(of: source, initial: true) { _, source in
+            parsed = (source, AttributedString(markdownOrPlainText: source))
         }
     }
 }

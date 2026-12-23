@@ -8,25 +8,8 @@ struct TypeStyle: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .font(font)
+            .typography(role.slot)
             .foregroundStyle(color)
-    }
-
-    @MainActor private var font: Font {
-        switch role {
-        case .title:
-            theme.typography.title2
-        case .headline:
-            theme.typography.headline
-        case .body:
-            theme.typography.body
-        case .secondary:
-            theme.typography.footnote
-        case .caption:
-            theme.typography.caption
-        case .error:
-            theme.typography.footnote
-        }
     }
 
     @MainActor private var color: Color {
@@ -37,6 +20,19 @@ struct TypeStyle: ViewModifier {
             theme.colors.textSecondary
         case .error:
             theme.colors.error
+        }
+    }
+}
+
+extension TextRole {
+    /// The rung of the type scale a role is set in.
+    var slot: TypographySlot {
+        switch self {
+        case .title: .title2
+        case .headline: .headline
+        case .body: .body
+        case .secondary, .error: .footnote
+        case .caption: .caption
         }
     }
 }
