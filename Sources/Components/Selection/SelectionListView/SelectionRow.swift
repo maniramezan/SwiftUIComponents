@@ -37,8 +37,8 @@ struct SelectionRow: View {
     /// Announces the parent's disclosure state to VoiceOver; empty for leaf rows.
     private var disclosureAccessibilityValue: Text {
         switch disclosure {
-        case true: Text(Strings.FloatingAction.expanded)
-        case false: Text(Strings.FloatingAction.collapsed)
+        case true: Text(Strings.Disclosure.expanded)
+        case false: Text(Strings.Disclosure.collapsed)
         case nil: Text(verbatim: "")
         }
     }
@@ -65,7 +65,15 @@ struct SelectionRowContent: View {
                     .font(theme.typography.title2)
                     .accessibilityHidden(true)
             }
-            ListRow(title, subtitle: subtitle) {
+            ListRow(
+                title,
+                subtitle: subtitle,
+                textStyle: ListRowTextStyle(
+                    titleFont: isSelected ? theme.typography.bodySemibold : nil,
+                    titleColor: isSelected ? theme.colors.primary : nil,
+                    subtitleFont: theme.typography.subheadline
+                )
+            ) {
                 SelectionRowAccessory(isSelected: isSelected, disclosure: disclosure)
             }
         }

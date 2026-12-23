@@ -135,7 +135,7 @@ public struct ExpandableFloatingActionButton<Item: Identifiable, TriggerLabel: V
             .focusable()
             .focused($isTriggerFocused)
             .accessibilityFocused($isTriggerAccessibilityFocused)
-            .accessibilityValue(Text(expanded ? Strings.FloatingAction.expanded : Strings.FloatingAction.collapsed))
+            .accessibilityValue(Text(expanded ? Strings.Disclosure.expanded : Strings.Disclosure.collapsed))
             .modifier(ControlAccessibilityModifier(accessibility: ControlAccessibility(identifier: triggerIdentifier)))
             .layoutPriority(1)
             .zIndex(1)
