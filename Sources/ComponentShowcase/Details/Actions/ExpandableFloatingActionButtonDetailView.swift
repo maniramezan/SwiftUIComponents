@@ -25,9 +25,12 @@ struct ExpandableFloatingActionButtonDetailView: View {
         let triggerLabel = trigger.label
         VStack(alignment: .leading, spacing: theme.spacing.twoUnits) {
             ShowcaseSection("Playground") {
-                Text("Tap the trigger to open the menu, then select an action.")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(
+                    "Tap the trigger to open the menu, then select an action. Selecting or pressing Escape "
+                        + "returns focus to the trigger."
+                )
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
                 ExpandableFloatingActionButton(
                     items: Array(FloatingActionShowcaseItem.samples.prefix(itemCount)),
                     isExpanded: $isExpanded,

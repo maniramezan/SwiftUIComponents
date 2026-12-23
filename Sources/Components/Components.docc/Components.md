@@ -52,7 +52,7 @@ See <doc:QuestionnaireGuide> for composition guidance and additional survey form
 ### Buttons
 
 - ``ThemeButton``
-- ``ThemeButtonRole``
+- ``ThemeButtonVariant``
 - ``ThemeButtonStyle``
 - ``CompactActionButton``
 - ``FloatingActionButton``
@@ -210,7 +210,6 @@ keeps view initialization cheap; pending preparation displays the current source
 - ``AssistantConversationList``
 - ``AssistantQuickActionChipRow``
 - ``AssistantQuickActionState``
-- ``AssistantQuickActionChipForegroundRole``
 - ``AssistantContextCard``
 - ``AssistantDisclaimerFooter``
 - ``AssistantStatusBanner``

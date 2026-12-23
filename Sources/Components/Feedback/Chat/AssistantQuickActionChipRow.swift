@@ -5,7 +5,10 @@ import SwiftUI
 ///
 /// Callers control each action's presentation after an interaction. An action
 /// can be marked used, temporarily disabled, hidden, or renewed by returning
-/// it to `.available`.
+/// it to `.available`. Chips that overflow the row scroll horizontally, and
+/// the clipped end fades. A chip that cannot be selected, including every
+/// unused chip under `.disabled(true)`, draws its title in
+/// `theme.colors.disabled`.
 ///
 /// Generic over any `Identifiable` action model so callers can show a dynamic
 /// action set and supply their own label, icon, and state resolvers.
@@ -82,6 +85,7 @@ public struct AssistantQuickActionChipRow<Action: Identifiable>: View {
             }
         }
         .scrollIndicators(.hidden)
+        .scrollEdgeFade()
     }
 
     /// Returns a copy that gives each chip the accessibility identifier `identifier` resolves
@@ -104,23 +108,36 @@ private struct AssistantQuickActionChip: View {
     let onTap: () -> Void
 
     @Environment(\.designTheme) private var theme
+    @Environment(\.isEnabled) private var isEnvironmentEnabled
 
     private var isSelected: Bool { state == .used }
-    private var isEnabled: Bool { isInteractionEnabled && state == .available }
+    private var isEnabled: Bool { isEnvironmentEnabled && isInteractionEnabled && state == .available }
 
     var body: some View {
         Button(action: onTap) {
             AssistantQuickActionChipLabel(title: title, systemImage: systemImage)
                 .font(theme.typography.subheadlineMedium)
+                // Set inside the capsule surface, whose own foreground style would otherwise win.
+                .foregroundStyle(foregroundColor)
                 .designPillMetrics()
                 .designCapsuleSurface(isSelected: isSelected)
-                .foregroundStyle(foregroundColor)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AssistantQuickActionChipStyle())
         .disabled(!isEnabled)
         // A used chip is conveyed visually by its filled capsule; say so to VoiceOver too.
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .modifier(ControlAccessibilityModifier(accessibility: accessibility))
+    }
+}
+
+/// Dims a chip only while it is pressed. A chip draws its used and disabled states with its
+/// own colors, which `.plain` would dim further.
+private struct AssistantQuickActionChipStyle: ButtonStyle {
+    @Environment(\.designTheme) private var theme
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(theme.controls.opacity(isEnabled: true, isPressed: configuration.isPressed))
     }
 }
 

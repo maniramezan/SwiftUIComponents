@@ -10,9 +10,9 @@ extension ComponentSnapshotTests {
     @MainActor func designButtons() {
         let view = VStack(spacing: 12) {
             ThemeButton("Primary") {}
-            ThemeButton("Secondary", role: .secondary) {}
-            ThemeButton("Tertiary", role: .tertiary) {}
-            ThemeButton("Delete", role: .destructive) {}
+            ThemeButton("Secondary", variant: .secondary) {}
+            ThemeButton("Tertiary", variant: .tertiary) {}
+            ThemeButton("Delete", variant: .destructive) {}
             ThemeButton("Loading", isLoading: true) {}
         }
         .padding()

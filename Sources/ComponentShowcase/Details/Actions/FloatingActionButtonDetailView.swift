@@ -12,17 +12,7 @@ struct FloatingActionButtonDetailView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.twoUnits) {
-            ShowcaseSection("Playground") {
-                FloatingActionButton(showsTitle: showsTitle, action: { taps += 1 }) {
-                    Label(title, systemImage: icon.rawValue)
-                }
-                .disabled(disabled)
-                Text("Button taps: \(taps)")
-                Text("Tap any demo button to increase the count.")
-                    .foregroundStyle(.secondary)
-            }
-
-            ShowcaseSection("Preview settings") {
+            ShowcaseSection("Settings") {
                 LabeledContent("Button title") {
                     TextField("Button title", text: $title)
                         .labelsHidden()
@@ -32,15 +22,14 @@ struct FloatingActionButtonDetailView: View {
                 Toggle("Disabled", isOn: $disabled).toggleStyle(ThemeToggleStyle())
             }
 
-            ShowcaseSection("Styles") {
-                HStack(spacing: theme.spacing.twoUnits) {
-                    FloatingActionButton(action: { taps += 1 }) {
-                        Label("Add item", systemImage: "plus")
-                    }
-                    FloatingActionButton(showsTitle: true, action: { taps += 1 }) {
-                        Label("Add item", systemImage: "plus")
-                    }
+            ShowcaseSection("Button") {
+                FloatingActionButton(showsTitle: showsTitle, action: { taps += 1 }) {
+                    Label(title, systemImage: icon.rawValue)
                 }
+                .disabled(disabled)
+                Text("Button taps: \(taps)")
+                Text("Tap the button to increase the count.")
+                    .foregroundStyle(.secondary)
             }
         }
     }
