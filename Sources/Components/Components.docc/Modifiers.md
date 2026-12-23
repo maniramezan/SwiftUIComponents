@@ -33,8 +33,10 @@ control sizes, and text styling.
   Text-field background — the fill and corner radius used by ``SearchBar`` and
   themed `TextField`s.
 - term `designSelectableCardSurface(isSelected: Bool, cornerRadius: CGFloat? = nil)`:
-  Card surface that carries a selected state (fill plus selection outline). Pass
-  `cornerRadius` to override the theme radius for one call.
+  Adaptive card surface that carries a selected state: a `primary` outline, an
+  `interactiveSubtle` tint on glass, and the selected accessibility trait. Follows Reduce
+  Transparency like `designAdaptiveSurface`. Pass `cornerRadius` to override the theme
+  radius for one call.
 - term `designNoticeCard(background: Color, cornerRadius: CGFloat? = nil, padding: CGFloat? = nil)`:
   Full-width, padded, rounded container for inline notice, banner, and error
   cards. Defaults: `spacing.twoUnits` padding, `radius.oneAndHalfUnits` corner.
@@ -84,12 +86,13 @@ Text("Section")
     .designTextStyle(.headline)
 ```
 
-For a full type-scale rung rather than a semantic role, render a ``DesignText`` with a
-``TypographySlot`` — it applies the matching `Typography` font and nothing else, so the
-call site never names a raw `Font`:
+- term `typography(_ slot: TypographySlot)`:
+  The font of one rung of the type scale, and nothing else, for text that picks its own
+  color. The call site never names a raw `Font`.
 
 ```swift
-DesignText("Section", slot: .headlineSemibold)
+Text("Section")
+    .typography(.headlineSemibold)
 ```
 
 ## Feedback
@@ -163,6 +166,7 @@ is `theme.spacing.sixUnits * 6`; automatic radius follows the shorter side of th
 ### Supporting types
 
 - ``TextRole``
+- ``TypographySlot``
 - ``AdaptiveSurfaceShape``
 - ``PaginationStyle``
 - ``TitledPageSwipeHintConfig``
