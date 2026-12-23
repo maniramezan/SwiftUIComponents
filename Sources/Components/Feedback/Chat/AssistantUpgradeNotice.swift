@@ -28,7 +28,7 @@ public struct AssistantUpgradeNotice: View {
     ///   - message: The localized explanation shown to the user.
     ///   - upgradeTitle: The upgrade button's title.
     ///   - systemImage: The leading SF Symbol shown next to `message`.
-    ///     Defaults to `"sparkles"`.
+    ///     Defaults to `"sparkles"`. It is decorative and hidden from assistive technologies.
     ///   - onUpgrade: Called when the user taps the upgrade button.
     public init(
         message: String,
@@ -49,6 +49,7 @@ public struct AssistantUpgradeNotice: View {
             HStack(spacing: theme.spacing.oneUnit) {
                 Image(systemName: systemImage)
                     .foregroundStyle(theme.colors.primary)
+                    .accessibilityHidden(true)
                 Text(message)
                     .font(theme.typography.subheadlineMedium)
                     .foregroundStyle(theme.colors.textPrimary)

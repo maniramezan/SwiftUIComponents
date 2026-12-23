@@ -104,23 +104,37 @@ struct FloatingActionButtonLayout: Layout {
 }
 
 enum FloatingActionButtonInteraction {
+    /// Expands or collapses from the trigger, then returns focus to it.
     @MainActor
-    static func toggle(isExpanded: Binding<Bool>, hasItems: Bool, isEnabled: Bool) {
+    static func toggle(isExpanded: Binding<Bool>, hasItems: Bool, isEnabled: Bool, restoreFocus: () -> Void) {
         guard isEnabled, hasItems else { return }
         isExpanded.wrappedValue.toggle()
+        restoreFocus()
     }
 
+    /// Collapses from inside the component and returns focus to the trigger. Does nothing when
+    /// already collapsed, so that focus is not pulled from elsewhere.
+    @MainActor
+    static func collapse(isExpanded: Binding<Bool>, restoreFocus: () -> Void) {
+        guard isExpanded.wrappedValue else { return }
+        isExpanded.wrappedValue = false
+        restoreFocus()
+    }
+
+    /// Activates an action. Collapsing and restoring focus happen before `onSelect`, which can
+    /// therefore move focus somewhere else.
     @MainActor
     static func select<Item>(
         _ item: Item,
         isExpanded: Binding<Bool>,
         isEnabled: Bool,
         collapsesOnSelection: Bool,
+        restoreFocus: () -> Void,
         onSelect: (Item) -> Void
     ) {
         guard isEnabled, isExpanded.wrappedValue else { return }
         if collapsesOnSelection {
-            isExpanded.wrappedValue = false
+            collapse(isExpanded: isExpanded, restoreFocus: restoreFocus)
         }
         onSelect(item)
     }

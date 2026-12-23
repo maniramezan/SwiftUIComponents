@@ -41,6 +41,11 @@ enum ChatComposerAction: Equatable, Sendable {
         }
     }
 
+    /// Whether the button ends a recording.
+    nonisolated var isStop: Bool {
+        if case .stopVoice = self { true } else { false }
+    }
+
     /// Whether the button responds to taps. Stopping a recording is always allowed.
     nonisolated var isTappable: Bool {
         switch self {

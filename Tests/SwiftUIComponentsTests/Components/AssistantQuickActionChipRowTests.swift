@@ -1,5 +1,11 @@
+import DesignSystem
 import SwiftUI
 import Testing
+
+#if canImport(AppKit)
+    import AppKit
+    import TestCommonsUI
+#endif
 
 @testable import Components
 
@@ -117,3 +123,97 @@ struct AssistantQuickActionChipForegroundRoleTests {
         #expect(AssistantQuickActionChipForegroundRole.resolve(isSelected: false, isEnabled: false) == .disabledText)
     }
 }
+
+#if canImport(AppKit)
+    /// Gives each chip text role a saturated color of its own, so a rendered pixel names the
+    /// role that drew it.
+    private struct ChipProbeColors: ColorTheme {
+        @MainActor var background: Color { .white }
+        @MainActor var container: Color { .white }
+        @MainActor var containerSecondary: Color { .white }
+        @MainActor var primary: Color { .red }
+        @MainActor var onPrimary: Color { Color(red: 0, green: 0, blue: 1) }
+        @MainActor var textPrimary: Color { .black }
+        @MainActor var textSecondary: Color { .black }
+        @MainActor var textTertiary: Color { .black }
+        @MainActor var border: Color { .black }
+        @MainActor var separator: Color { .black }
+        @MainActor var error: Color { .black }
+        @MainActor var onError: Color { .white }
+        @MainActor var success: Color { .black }
+        @MainActor var warning: Color { .black }
+        @MainActor var disabled: Color { Color(red: 0, green: 1, blue: 0) }
+    }
+
+    @MainActor
+    @Suite("Assistant quick action chip colors", .serialized)
+    struct AssistantQuickActionChipColorTests {
+        enum DisabledCause: CaseIterable {
+            case actionState
+            case rowInteraction
+            case environment
+        }
+
+        @Test("a chip that cannot be selected draws its title in the disabled color", arguments: DisabledCause.allCases)
+        func disabledTitleColor(cause: DisabledCause) throws {
+            let bitmap = try render(
+                state: cause == .actionState ? .disabled : .available,
+                isInteractionEnabled: cause != .rowInteraction,
+                isEnabled: cause != .environment
+            )
+
+            #expect(contains(bitmap) { red, green, blue in green > 0.8 && red < 0.4 && blue < 0.4 })
+        }
+
+        @Test("a used chip draws its title in the on-primary color without dimming it")
+        func usedTitleColor() throws {
+            let bitmap = try render(state: .used)
+
+            #expect(contains(bitmap) { red, green, blue in blue > 0.8 && red < 0.4 && green < 0.4 })
+        }
+
+        @Test("an available chip uses neither the disabled nor the on-primary color")
+        func availableTitleColor() throws {
+            let bitmap = try render(state: .available)
+
+            #expect(!contains(bitmap) { red, green, blue in green > 0.8 && red < 0.4 && blue < 0.4 })
+            #expect(!contains(bitmap) { red, green, blue in blue > 0.8 && red < 0.4 && green < 0.4 })
+        }
+
+        private func render(
+            state: AssistantQuickActionState, isInteractionEnabled: Bool = true, isEnabled: Bool = true
+        ) throws -> NSBitmapImageRep {
+            let size = CGSize(width: 200, height: 60)
+            let hosted = HostedView(
+                AssistantQuickActionChipRow(
+                    actions: [ProbeAction()], isInteractionEnabled: isInteractionEnabled, state: { _ in state },
+                    label: { _ in "MMMM" }, onSelect: { _ in }
+                )
+                .disabled(!isEnabled)
+                .designTheme(DefaultTheme(colors: ChipProbeColors()))
+                .frame(width: size.width, height: size.height)
+                .background(Color.white),
+                size: size, scale: 2
+            )
+            defer { hosted.close() }
+            #expect(hosted.waitForStableRender())
+            let png = try #require(hosted.renderPNG())
+            return try #require(NSBitmapImageRep(data: png))
+        }
+
+        private func contains(
+            _ bitmap: NSBitmapImageRep, where matches: (CGFloat, CGFloat, CGFloat) -> Bool
+        ) -> Bool {
+            (0..<bitmap.pixelsWide).contains { column in
+                (0..<bitmap.pixelsHigh).contains { row in
+                    guard let color = bitmap.colorAt(x: column, y: row) else { return false }
+                    return matches(color.redComponent, color.greenComponent, color.blueComponent)
+                }
+            }
+        }
+    }
+
+    private struct ProbeAction: Identifiable {
+        let id = "probe"
+    }
+#endif

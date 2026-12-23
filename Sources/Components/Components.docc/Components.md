@@ -8,7 +8,7 @@ Themeable, cross-platform SwiftUI views and modifiers built on top of `DesignSys
 
 ### Indexed carousel content
 
-Use the `indexedContent` initializer of ``CarouselRow`` when a view needs both the item and its zero-based offset in the collection. The offset follows the collection order across rows. Keep item identity independent of that offset when items can move.
+Use the `indexedContent` initializer of ``CarouselRow`` or ``CarouselShelf`` when a view needs both the item and its zero-based offset in the collection. It takes an explicit `id` key path. The offset follows the collection order across rows. Keep item identity independent of that offset when items can move.
 
 ### Interactive Showcase
 
@@ -52,7 +52,7 @@ See <doc:QuestionnaireGuide> for composition guidance and additional survey form
 ### Buttons
 
 - ``ThemeButton``
-- ``ThemeButtonRole``
+- ``ThemeButtonVariant``
 - ``ThemeButtonStyle``
 - ``CompactActionButton``
 - ``FloatingActionButton``
@@ -91,6 +91,10 @@ layout, scrolling, selection and accessibility.
 - ``ProminentSegmentedPickerStyle``
 - ``SegmentedPickerStyleConfiguration``
 - ``SegmentedPickerSegmentConfiguration``
+
+``SelectionListView`` renders a ``SelectionNode`` tree of any depth: parents expand inline,
+search filters every level, and a parent summarizes the selected rows below it.
+
 - ``MenuPicker``
 - ``MenuPickerItem``
 - ``MenuPicker/PresentationStyle``
@@ -111,7 +115,6 @@ layout, scrolling, selection and accessibility.
 
 - ``TextRole``
 - ``TypographySlot``
-- ``DesignText``
 
 ### Surfaces
 
@@ -172,6 +175,9 @@ so Observation can track title changes even when the pager is constructed once. 
 page content on first selection and keep visited pages mounted while their IDs remain in the collection,
 preserving page-local state. Inactive pages are hidden from interaction and accessibility.
 
+``TitledPageView/titleAlignment(_:)`` and ``TitledPageView/indicatorStyle(_:)`` adjust the default title
+strip and indicator; ``TitledPageView/titleContent(_:)`` and ``TitledPageView/footerContent(_:)`` replace
+them. A swipe updates only the title and footer, never the page content.
 
 - ``TitledPageView``
 - ``TitledPageTitleAlignment``
@@ -222,7 +228,6 @@ keeps view initialization cheap; pending preparation displays the current source
 - ``AssistantConversationList``
 - ``AssistantQuickActionChipRow``
 - ``AssistantQuickActionState``
-- ``AssistantQuickActionChipForegroundRole``
 - ``AssistantContextCard``
 - ``AssistantDisclaimerFooter``
 - ``AssistantStatusBanner``
@@ -233,9 +238,10 @@ keeps view initialization cheap; pending preparation displays the current source
 
 ### Media
 
-``CachedAsyncImage`` identifies requests by URL and the reference identity of the injected
-`DesignSystem.ImageCacheStore`. The store owns caching policy; the view retains only its current
-decoded result. Changing the URL or store cancels the previous request and replaces stale content
+``CachedAsyncImage`` identifies requests by URL and the reference identity of the
+`DesignSystem.ImageCacheStore` injected with `.imageCache(_:)`. The store owns caching policy; the
+view decodes off the main actor and retains only its current decoded result. A URL without a store
+logs a fault and keeps the placeholder. Changing the URL or store cancels the previous request and replaces stale content
 with the placeholder. Cache stores must be actors or concurrency-safe reference types.
 
 

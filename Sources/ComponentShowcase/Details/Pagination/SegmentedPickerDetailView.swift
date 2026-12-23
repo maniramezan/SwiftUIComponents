@@ -70,7 +70,7 @@ struct SegmentedPickerDetailView: View {
                     .accessibilityLabel("Optional selection")
                     SegmentedPickerShowcaseCaption(selection: optionalSelection)
                     Button("Clear selection") { optionalSelection = nil }
-                        .buttonStyle(ThemeButtonStyle(role: .tertiary))
+                        .buttonStyle(ThemeButtonStyle(variant: .tertiary))
                 }
 
                 ShowcaseSection("Native SwiftUI picker") {

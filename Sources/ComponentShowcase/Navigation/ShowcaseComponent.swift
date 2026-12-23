@@ -8,6 +8,7 @@ enum ShowcaseComponent: String, CaseIterable, Identifiable {
     case compactAction = "Compact Action Button"
     case floatingAction = "Floating Action Button"
     case expandableFloatingAction = "Expandable Floating Action Button"
+    case toolbarButtons = "Toolbar Buttons"
 
     // MARK: - Controls
     case searchBar = "Search Bar"
@@ -82,6 +83,7 @@ enum ShowcaseComponent: String, CaseIterable, Identifiable {
         case .compactAction: return "circle.grid.2x1.fill"
         case .floatingAction: return "plus.circle.fill"
         case .expandableFloatingAction: return "ellipsis.circle.fill"
+        case .toolbarButtons: return "menubar.rectangle"
         case .searchBar: return "magnifyingglass"
         case .toggle: return "switch.2"
         case .menuPicker: return "list.bullet"
@@ -123,7 +125,7 @@ enum ShowcaseComponent: String, CaseIterable, Identifiable {
     /// Logical grouping label used as a section header in the sidebar.
     var group: String {
         switch self {
-        case .buttons, .compactAction, .floatingAction, .expandableFloatingAction:
+        case .buttons, .compactAction, .floatingAction, .expandableFloatingAction, .toolbarButtons:
             return "Actions"
         case .searchBar, .toggle, .menuPicker, .selectionList, .pillChips, .textInputField, .numericInput,
             .questionnaire:

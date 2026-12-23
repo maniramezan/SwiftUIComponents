@@ -12,7 +12,8 @@ struct ToastModifier<ToastContent: View>: ViewModifier {
     @Binding var isPresented: Bool
     let edge: VerticalEdge
     let duration: Duration?
-    let announcement: LocalizedStringResource?
+    let message: ToastMessage?
+    let announce: @MainActor (LocalizedStringResource) -> Void
     let toastContent: ToastContent
 
     @Environment(\.designTheme) private var theme
@@ -23,13 +24,15 @@ struct ToastModifier<ToastContent: View>: ViewModifier {
         isPresented: Binding<Bool>,
         edge: VerticalEdge,
         duration: Duration?,
-        announcement: LocalizedStringResource? = nil,
+        message: ToastMessage? = nil,
+        announce: @escaping @MainActor (LocalizedStringResource) -> Void = ToastAnnouncer.post,
         @ViewBuilder content: () -> ToastContent
     ) {
         self._isPresented = isPresented
         self.edge = edge
         self.duration = duration
-        self.announcement = announcement
+        self.message = message
+        self.announce = announce
         self.toastContent = content()
     }
 
@@ -46,8 +49,14 @@ struct ToastModifier<ToastContent: View>: ViewModifier {
                         // gesture (the two-finger "escape" scrub triggers this).
                         .accessibilityAction(.escape) { dismiss() }
                         .transition(transition)
-                        .onAppear(perform: announce)
-                        .task(id: duration) {
+                        // Runs on appearance and again when a visible toast is replaced.
+                        .onChange(of: message, initial: true) { previous, current in
+                            guard let current, previous == current || previous?.isSpokenAs(current) != true
+                            else { return }
+                            announce(Strings.Toast.accessibilityLabel(role: current.role, message: current.text))
+                        }
+                        // A replaced message or a new duration starts a new deadline.
+                        .task(id: ToastDeadline(duration: duration, message: message)) {
                             guard let duration else { return }
                             try? await Task.sleep(for: duration)
                             guard !Task.isCancelled else { return }
@@ -57,16 +66,6 @@ struct ToastModifier<ToastContent: View>: ViewModifier {
             }
             .animation(theme.motion.animation(reducingMotion: reduceMotion), value: isPresented)
             .animation(theme.motion.animation(reducingMotion: reduceMotion), value: dragOffset == 0)
-    }
-
-    /// Speaks the toast to VoiceOver when it appears, so the transient message
-    /// is not missed before it auto-dismisses. No-op for custom content that
-    /// supplies no announcement text.
-    private func announce() {
-        guard let announcement else { return }
-        var spoken = AttributedString(String(localized: announcement))
-        spoken.accessibilitySpeechAnnouncementPriority = .high
-        AccessibilityNotification.Announcement(spoken).post()
     }
 
     /// Slide-and-fade normally; fade only under Reduce Motion.
@@ -107,6 +106,36 @@ struct ToastModifier<ToastContent: View>: ViewModifier {
     }
 }
 
+// MARK: - Presentation state
+
+/// The content of a message toast, so a replacement can be told apart from a redraw.
+struct ToastMessage: Equatable, Sendable {
+    let text: String
+    let role: ToastRole
+    var systemImage: String?
+    var actionTitle: String?
+
+    /// Whether `other` would be announced with the same words.
+    func isSpokenAs(_ other: ToastMessage) -> Bool {
+        text == other.text && role == other.role
+    }
+}
+
+/// Identifies one auto-dismiss countdown.
+private struct ToastDeadline: Equatable {
+    let duration: Duration?
+    let message: ToastMessage?
+}
+
+/// Posts a toast's spoken form to assistive technology.
+enum ToastAnnouncer {
+    @MainActor static func post(_ announcement: LocalizedStringResource) {
+        var spoken = AttributedString(String(localized: announcement))
+        spoken.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(spoken).post()
+    }
+}
+
 // MARK: - View API
 
 public extension View {
@@ -116,13 +145,15 @@ public extension View {
     /// The toast is anchored to `edge` of the view it modifies, inset from that
     /// edge's safe area. Apply it to a view that fills the visible area, outside
     /// any enclosing `ScrollView`; inside one, a bottom toast anchors to the end
-    /// of the full scroll content and can be off-screen. It animates in with a slide-and-fade (a plain fade under Reduce Motion), and
+    /// of the full scroll content and can be off-screen. It animates in with a slide-and-fade (a plain fade under
+    /// Reduce Motion), and
     /// can always be swiped away. Pass a `duration` to auto-dismiss after it, or
     /// `nil` to keep the toast until the user taps the action or swipes it away.
     /// Toasts with actions ignore `duration` and remain visible until explicit
     /// dismissal, giving assistive technology and motor-control users enough time
-    /// to reach the action. Changing duration restarts its deadline; adding an
-    /// action cancels a pending timer. Changing the message alone retains the deadline.
+    /// to reach the action. Replacing a visible toast (a new message, role, or icon)
+    /// restarts its deadline, and a new message or role is announced again. Changing
+    /// the duration also restarts the deadline; adding an action cancels a pending timer.
     /// On dismissal — by timer, swipe, or action tap —
     /// `isPresented` is set back to `false`.
     ///
@@ -160,7 +191,8 @@ public extension View {
                 isPresented: isPresented,
                 edge: edge,
                 duration: wrappedAction == nil ? duration : nil,
-                announcement: Strings.Toast.accessibilityLabel(role: role, message: message)
+                message: ToastMessage(
+                    text: message, role: role, systemImage: systemImage, actionTitle: action?.title)
             ) {
                 ToastView(message, role: role, systemImage: systemImage, action: wrappedAction)
             }
@@ -174,6 +206,8 @@ public extension View {
     /// slide/fade transition, swipe-to-dismiss, and (when `duration` is non-`nil`)
     /// the auto-dismiss timer; it sets `isPresented` back to `false` on timer or
     /// swipe. Any action *inside* your content should flip `isPresented` itself.
+    /// The package cannot tell custom content apart, so replacing it keeps the
+    /// current deadline and announces nothing; post your own announcement.
     ///
     /// - Parameters:
     ///   - isPresented: Drives presentation; set back to `false` when the toast dismisses.
@@ -208,7 +242,7 @@ private struct ToastPreviewHost: View {
     var body: some View {
         VStack(spacing: theme.spacing.twoUnits) {
             ThemeButton("Show auto-dismiss toast") { showAutoDismiss = true }
-            ThemeButton("Show persistent toast", role: .secondary) { showPersistent = true }
+            ThemeButton("Show persistent toast", variant: .secondary) { showPersistent = true }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .toast("Saved to your library", role: .success, isPresented: $showAutoDismiss)

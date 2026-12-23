@@ -16,46 +16,28 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// When `isDisabled` is `true`, the button is marked disabled via SwiftUI's
-/// `.disabled(_:)` so it stops responding to taps *and* reports the disabled
-/// state to assistive technologies (VoiceOver, Switch Control, Full Keyboard
-/// Access), which then cannot activate it. It also takes on the standard
-/// dimmed disabled appearance. The disabled-state transition uses the theme motion for the current
-/// Reduce Motion setting.
+/// Disable it with SwiftUI's `.disabled(_:)`: it then stops responding to taps,
+/// reports the disabled state to assistive technologies, and takes on the standard
+/// dimmed appearance. The disabled-state transition uses the theme motion for the
+/// current Reduce Motion setting.
 public struct CompactActionButton: View {
 
     private let title: String
     private let icon: String
-    private let explicitDisabled: Bool?
     private let action: () -> Void
     @Environment(\.designTheme) private var theme
-    @Environment(\.isEnabled) private var isEnvironmentEnabled
+    @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var isEffectivelyDisabled: Bool {
-        if let explicitDisabled { return explicitDisabled }
-        return !isEnvironmentEnabled
-    }
 
     /// Creates a compact action button.
     ///
     /// - Parameters:
     ///   - title: Button label text.
     ///   - icon: SF Symbol name shown leading the label.
-    ///   - isDisabled: When `true`, disables the button — it stops responding
-    ///     to taps, reports its disabled state to assistive technologies, and
-    ///     dims. When `nil` (the default), the button respects SwiftUI's
-    ///     `.disabled()` environment modifier instead.
-    ///   - action: Closure invoked on tap when not disabled.
-    public init(
-        title: String,
-        icon: String,
-        isDisabled: Bool? = nil,
-        action: @escaping () -> Void
-    ) {
+    ///   - action: Closure invoked on tap.
+    public init(title: String, icon: String, action: @escaping () -> Void) {
         self.title = title
         self.icon = icon
-        self.explicitDisabled = isDisabled
         self.action = action
     }
 
@@ -71,8 +53,7 @@ public struct CompactActionButton: View {
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.capsule)
         .tint(theme.colors.primary)
-        .disabled(isEffectivelyDisabled)
-        .animation(theme.motion.animation(reducingMotion: reduceMotion), value: isEffectivelyDisabled)
+        .animation(theme.motion.animation(reducingMotion: reduceMotion), value: isEnabled)
     }
 }
 
@@ -81,7 +62,8 @@ public struct CompactActionButton: View {
         HStack(spacing: theme.spacing.oneUnit) {
             CompactActionButton(title: "Grammar", icon: "book") {}
             CompactActionButton(title: "Simpler", icon: "lightbulb") {}
-            CompactActionButton(title: "Translate", icon: "globe", isDisabled: true) {}
+            CompactActionButton(title: "Translate", icon: "globe") {}
+                .disabled(true)
         }
         .padding(theme.spacing.twoUnits)
     }

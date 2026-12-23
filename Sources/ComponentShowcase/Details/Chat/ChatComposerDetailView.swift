@@ -2,18 +2,20 @@ import Components
 import DesignSystem
 import SwiftUI
 
-/// Live controls for ``ChatComposer``: prompt, enabled state, line limit, and every voice state,
-/// plus a simulated dictation that streams a transcript into the draft.
+/// Live controls for ``ChatComposer``: prompt, disabled and send-disabled states, line limit, and
+/// every voice state, plus a simulated dictation that streams a transcript into the draft.
 struct ChatComposerDetailView: View {
     @State private var draft = ""
     @State private var prompt = "Message"
-    @State private var isEnabled = true
+    @State private var isDisabled = false
+    @State private var isSendDisabled = false
     @State private var maximumLines = 5
     @State private var showsVoiceInput = true
     @State private var voiceMode: VoiceMode = .idle
     @State private var level = 0.5
-    @State private var sentMessages: [String] = []
-    @State private var dictation: Task<Void, Never>?
+    @State private var sentMessages: [ChatComposerSentMessage] = []
+    @State private var dictation: Dictation?
+    @State private var dictationCount = 0
     @Environment(\.designTheme) private var theme
 
     var body: some View {
@@ -22,7 +24,6 @@ struct ChatComposerDetailView: View {
                 ChatComposer(
                     text: $draft,
                     prompt: prompt,
-                    isEnabled: isEnabled,
                     lineLimit: 1...maximumLines,
                     voiceInput: showsVoiceInput
                         ? ChatComposerVoiceInput(
@@ -32,6 +33,8 @@ struct ChatComposerDetailView: View {
                         ) : nil,
                     onSend: send
                 )
+                .sendDisabled(isSendDisabled)
+                .disabled(isDisabled)
             }
 
             ShowcaseSection("Sent") {
@@ -41,7 +44,9 @@ struct ChatComposerDetailView: View {
             ShowcaseSection("Controls") {
                 VStack(alignment: .leading, spacing: theme.spacing.oneUnit) {
                     ShowcaseTextField("Prompt", text: $prompt)
-                    Toggle("Enabled", isOn: $isEnabled)
+                    Toggle("Disabled", isOn: $isDisabled)
+                        .toggleStyle(ThemeToggleStyle())
+                    Toggle("Send disabled", isOn: $isSendDisabled)
                         .toggleStyle(ThemeToggleStyle())
                     Stepper("Max lines: \(maximumLines)", value: $maximumLines, in: 1...8)
                     Toggle("Voice input", isOn: $showsVoiceInput)
@@ -62,19 +67,31 @@ struct ChatComposerDetailView: View {
                 }
             }
         }
-        .onDisappear { dictation?.cancel() }
+        .task(id: dictation) { await run(dictation) }
     }
 
     private func send() {
-        sentMessages.append(draft)
+        sentMessages.append(ChatComposerSentMessage(text: draft))
         draft = ""
     }
 
-    /// Streams a canned transcript word by word with a random level, the way a recognizer would.
     private func startDictation() {
         draft = ""
         voiceMode = .listening
-        dictation = Task {
+        dictationCount += 1
+        dictation = .streaming(dictationCount)
+    }
+
+    private func stopDictation() {
+        voiceMode = .processing
+        dictation = .finishing
+    }
+
+    /// Streams a canned transcript word by word with a random level, the way a recognizer would.
+    /// The view's task cancels it when the step changes or the page goes away.
+    private func run(_ step: Dictation?) async {
+        switch step {
+        case .streaming:
             for word in ["This", "message", "was", "dictated", "into", "the", "composer"] {
                 try? await Task.sleep(for: .milliseconds(350))
                 guard !Task.isCancelled else { return }
@@ -82,17 +99,29 @@ struct ChatComposerDetailView: View {
                 draft = draft.isEmpty ? word : draft + " " + word
             }
             stopDictation()
-        }
-    }
-
-    private func stopDictation() {
-        dictation?.cancel()
-        voiceMode = .processing
-        Task {
+        case .finishing:
             try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
             voiceMode = .idle
+            dictation = nil
+        case nil:
+            break
         }
     }
+}
+
+/// The step of the simulated dictation that is running.
+private enum Dictation: Equatable {
+    /// Words are arriving; the number tells one recording from the next.
+    case streaming(Int)
+    /// The recording stopped and the final transcript is being prepared.
+    case finishing
+}
+
+/// One message sent from the showcase composer.
+private struct ChatComposerSentMessage: Identifiable {
+    let id = UUID()
+    let text: String
 }
 
 /// The voice states selectable in the showcase controls.
@@ -116,7 +145,7 @@ private enum VoiceMode: String, CaseIterable, Identifiable {
 
 /// Messages sent from the showcase composer, newest last.
 private struct ChatComposerSentLog: View {
-    let messages: [String]
+    let messages: [ChatComposerSentMessage]
     @Environment(\.designTheme) private var theme
 
     var body: some View {
@@ -126,8 +155,8 @@ private struct ChatComposerSentLog: View {
                 .foregroundStyle(theme.colors.textSecondary)
         } else {
             VStack(alignment: .trailing, spacing: theme.spacing.oneUnit) {
-                ForEach(Array(messages.enumerated()), id: \.offset) { _, message in
-                    ChatBubbleView(role: .user, content: message)
+                ForEach(messages) { message in
+                    ChatBubbleView(role: .user, content: message.text)
                 }
             }
         }

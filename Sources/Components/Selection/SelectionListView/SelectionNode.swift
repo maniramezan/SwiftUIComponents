@@ -1,13 +1,13 @@
 import Foundation
 
-/// A node in a one- or two-level ``SelectionListView`` hierarchy.
+/// A node in a ``SelectionListView`` hierarchy of any depth.
 ///
 /// A node with no ``children`` is a **leaf** that selects directly when tapped.
 /// A node with children is an **expandable parent**: tapping it reveals its
 /// children inline, and selecting one returns that child's identifier. Build
-/// a flat list of leaves for a single-level picker, or mix leaves and parents
-/// for a two-level picker (for example, languages whose pluricentric entries
-/// expand into regional variants).
+/// a flat list of leaves for a single-level picker, or nest parents for a
+/// hierarchical one (for example, languages whose pluricentric entries expand
+/// into regional variants).
 public struct SelectionNode<ID: Hashable>: Identifiable {
     /// Stable identifier for the node. Leaf and child identifiers are the values reported by ``SelectionListView`` selection.
     public let id: ID

@@ -215,11 +215,10 @@ derived from the conformer's own slot, so a custom `Typography` inherits the who
 for these instead of re-weighting a slot inline at the call site.
 
 `TypographySlot` names any one of those members (base slot or weight variant) as a
-type-safe value, and `DesignText("…", slot: .headlineSemibold)` renders a string in that
-slot's font — the call-site-safe alternative to passing a raw `Font`. `DesignText` applies
-font only; compose `.foregroundStyle(…)` yourself. Use `DesignText(verbatim:slot:)` for
-strings that must not be localized. `TypographySlot.font(_:)` resolves the `Font` directly
-when a view needs the value.
+type-safe value, and `Text("…").typography(.headlineSemibold)` sets a view in that slot's
+font — the call-site-safe alternative to passing a raw `Font`. `typography(_:)` applies
+font only; compose `.foregroundStyle(…)` yourself. `TypographySlot.font(_:)` resolves the
+`Font` directly when a view needs the value.
 
 `Typography` requires `controlUIFont` on UIKit platforms and `controlNSFont` on AppKit.
 Provide those native fonts in custom conformers; picker triggers dispatch through the protocol.
@@ -230,10 +229,11 @@ All `colors` and `typography` access is @MainActor — use only from View.body o
 ### Component Reference
 
 Buttons:
-    ThemeButton("Label", role: .primary, isLoading: false) { }
-    // roles: .primary (default) | .secondary | .tertiary | .destructive
-    ThemeButton(role: .secondary, action: { }) { Label("Share", systemImage: "square.and.arrow.up") }
-    Button("Label") { }.buttonStyle(ThemeButtonStyle(role: .primary))
+    ThemeButton("Label", variant: .primary, isLoading: false) { }
+    // ThemeButtonVariant: .primary (default) | .secondary | .tertiary | .destructive
+    ThemeButton(variant: .secondary, action: { }) { Label("Share", systemImage: "square.and.arrow.up") }
+    Button("Label") { }.buttonStyle(.theme)
+    Button("Label") { }.buttonStyle(.theme(.secondary))
     // height and insets come from theme.controls for the environment's control size
     ThemeButton("Label") { }.controlSize(.small)
 
@@ -274,32 +274,38 @@ Floating action buttons:
     .disabled() disables the whole component. Empty items log a fault, disable the trigger,
     and reset expansion. Selection collapses before onSelect unless collapsesOnSelection is false.
     Escape and accessibility escape dismiss the strip; outside-tap dismissal is caller-managed.
+    Collapsing by the trigger, a selection, or Escape returns focus to the trigger, before onSelect
+    runs. A collapse you drive through isExpanded leaves focus where it is.
 
 Compact action:
-    CompactActionButton(title: "Action", icon: "star", isDisabled: false) { performAction() }
+    CompactActionButton(title: "Action", icon: "star") { performAction() }
+        .disabled(isBusy)
 
 Section header:
     SectionHeader(title: "Items", actionLabel: "Action", onAction: { performAction() }, titleFont: nil)
 
 Cached images:
-    CachedAsyncImage(url: imageURL, cache: imageStore) { image in
+    // inject the store once near the root with .imageCache(_:), or around a single view
+    CachedAsyncImage(url: imageURL) { image in
         image.resizable().scaledToFit()
     } placeholder: {
         ProgressView()
     }
-    CachedAsyncImage(url: imageURL) { $0.resizable().scaledToFit() } placeholder: { ProgressView() }
-        .imageCache(imageStore)
+    .imageCache(imageStore)
 
 `ImageCacheStore` is `AnyObject & Sendable`: use an actor or concurrency-safe reference type.
 Keep the store's identity stable while its contents remain authoritative. The URL and store identity
 jointly identify the request; replacing either cancels loading and clears stale displayed content.
-The store owns caching policy. Decoded images are retained only by the view for its current request.
-No decoded results are shared globally. Missing URLs or stores display the placeholder; invalid image
-bytes are evicted through `removeValue(for:)`.
+The store owns caching policy. Images are decoded off the main actor and retained only by the view for
+its current request. No decoded results are shared globally. Missing URLs or stores display the
+placeholder (a URL without a store also logs a fault); invalid image bytes are evicted through
+`removeValue(for:)`.
 
 Search:
-    SearchBar(text: $query, placeholder: "Search", isFocused: $isFocused, onSubmit: { })
+    SearchBar(text: $query, placeholder: "Search", onSubmit: { })
         .fieldAccessibilityIdentifier("search.field")
+        // Focus it like a TextField: @FocusState private var isSearching: Bool
+        .focused($isSearching)
     // Use fieldAccessibilityIdentifier, not .accessibilityIdentifier on the bar: SwiftUI copies a
     // container's identifier onto the search icon too, so a lookup would match two elements.
 
@@ -312,6 +318,8 @@ Labeled text field (title above, helper or error text below; error wins and is r
 
 Toggle:
     Toggle("Label", isOn: $isOn).toggleStyle(ThemeToggleStyle())
+    // mixed values draw the thumb in the middle; activating turns every source on
+    Toggle("All", sources: $items, isOn: \.isOn).toggleStyle(ThemeToggleStyle())
 
 Numeric input (reuse the field's binding; digits only by default):
     TextInputField("Count", text: $count)
@@ -349,6 +357,9 @@ Questionnaire (one question per page; progress bar, Back / Next / Done, optional
         onSubmit: { submitted in save(submitted) },
         onSkip: { skip() }
     )
+    // The current question is tracked by id, so inserting or reordering questions keeps the person
+    // on it; each question starts scrolled to the top. The type is generic over the custom input
+    // view (QuestionnaireView<EmptyView> without one).
     // choiceStyle: .automatic (default) | .bullets | .checkmarks | .chips.
     // Automatic uses separate bullet rows for single/boolean and checkmark rows for multiple choice.
     // Styles change presentation; kind determines single versus multiple selection.
@@ -387,7 +398,8 @@ Avatar (circular; image, else initials of `name`, else a person symbol; VoiceOve
     // sizes: .small | .medium | .large
     AvatarView(name: member.name, image: photo, size: .large)
 
-Linear progress (a ProgressViewStyle; nil fractionCompleted sweeps, static under Reduce Motion):
+Linear progress (a ProgressViewStyle; nil fractionCompleted sweeps; under Reduce Motion it pulses
+in the middle of the track instead):
     ProgressView("Uploading", value: sent, total: size)
         .progressViewStyle(ThemeProgressViewStyle())
     ProgressView().progressViewStyle(ThemeProgressViewStyle(tint: theme.colors.success))
@@ -416,7 +428,7 @@ ships no conformances for Int/String — wrap them in your own type):
     // Force a wheel sheet even for short lists on iOS/Mac Catalyst; macOS uses a native dropdown.
     MenuPicker(items: allItems, currentValue: $selected, preferredStyle: .wheel)
 
-Selection list (for `.sheet`/drawer or inline; single- or multiple-choice; rows are a SelectionNode<ID> tree — leaf nodes select on tap, parent nodes expand inline to reveal children; node has id, title, optional subtitle/leadingGlyph, children; controlled + content-only — you present it and update selection/dismiss in the callback; isSearchable filters both levels, case-insensitive):
+Selection list (for `.sheet`/drawer or inline; single- or multiple-choice; rows are a SelectionNode<ID> tree of any depth — leaf nodes select on tap, parent nodes expand inline to reveal children and summarize the selected ones; node has id, title, optional subtitle/leadingGlyph, children; controlled + content-only — you present it and update selection/dismiss in the callback; isSearchable filters every level, case-insensitive):
     let nodes: [SelectionNode<String>] = [
         .init(id: "water", title: "Water"),
         .init(id: "fruit", title: "Fruit", children: [
@@ -483,23 +495,32 @@ select, as with SwiftUI's `Picker`; any Hashable selection type, no model protoc
     }
 
 Paging:
-    TitledPageView(pages, selection: $selectedID, title: \.title,
-                   titleAlignment: .automatic, indicatorStyle: .dots) { page in
+    TitledPageView(pages, selection: $selectedID, title: \.title) { page in
         PageContent(page: page)
     }
+    // both optional; shown with their defaults
+    .titleAlignment(.automatic)
+    .indicatorStyle(.dots)
     .designPaginationStyle(.init(peekDirection: .unidirectional))
     .designSwipeHint(.init(isEnabled: true, delay: 0.6, distance: nil))
 
-    TitledPageView(pages, selection: $selectedID, title: \.title) { context in
-        Text(context.currentTitle)
-    } footerContent: { context in
-        Button("Next") { context.selectPage(context.activeIndex + 1) }
-    } content: { page in
+    TitledPageView(pages, selection: $selectedID, title: \.title) { page in
         PageContent(page: page)
     }
+    .titleContent { context in
+        Text(context.currentTitle)
+    }
+    .footerContent { context in
+        Button("Next") { context.selectPage(context.activeIndex + 1) }
+    }
 
-The keyed initializer adds `id: KeyPath<Element, ID>` before `title:`. You may provide only
-`titleContent:` (with `indicatorStyle:`) or only `footerContent:` (with `titleAlignment:`).
+The keyed initializer adds `id: KeyPath<Element, ID>` before `title:`. `titleAlignment`,
+`indicatorStyle`, `titleContent`, and `footerContent` are methods of `TitledPageView`, so call them
+before any other view modifier. `titleContent` replaces the title strip and `footerContent` the indicator;
+use either or both. Their builders run again as the scroll progress changes, but page content does not,
+so keep them inexpensive. `context.progress` can pass either end slightly while a page rubber-bands.
+Dots move closer together as pages are added; when they no longer fit, only those around the active page
+are shown, with a smaller dot at each end that hides more.
 The binding uses stable page IDs, never collection offsets. Identity lookup metadata is prepared
 from the current collection outside scroll updates. Titles are read from live models during rendering,
 including properties on `@Observable` page models. Duplicate IDs log faults and keep the first page.
@@ -516,7 +537,8 @@ Carousel row (horizontal, browse-only; reveals a sliver of the next item; items 
     // Identifiable convenience
     CarouselRow(apps) { app in FeaturedCard(app) }
     CarouselRow(values, id: \.self, sizing: .peek(visibleCount: 2)) { v in Card(v) }
-    CarouselRow(apps) { app, index in IndexedCard(app, index: index) }
+    // the form that also passes each item's position takes an explicit id
+    CarouselRow(apps, id: \.id) { app, index in IndexedCard(app, index: index) }
     CarouselRow(icons, sizing: .fixedWidth(120), snapping: .free) { i in Tile(i) }
     // stacked rows require rowHeight
     CarouselRow(apps, rows: 2, rowHeight: 180) { app in Card(app) }
@@ -533,6 +555,10 @@ Carousel board (App-Store-style two-directional layout: vertical shelves, each s
                       sizing: .fixedWidth(120), onSeeAll: { openAll() }) { app in IconTile(app) }
         CarouselShelf("Continue Watching", items: videos, rows: 2, rowHeight: 180,
                       titleFont: .title3) { video in VideoCard(video) }
+        // spacing, snapping, and item positions work as in CarouselRow
+        CarouselShelf("Ranked", items: apps, id: \.id, spacing: 8, snapping: .free) { app, index in
+            RankedCard(app, rank: index + 1)
+        }
         // different item TYPE
         CarouselShelf("Top Stories", items: stories) { story in ArticleCard(story) }
         // fully custom row
@@ -546,7 +572,8 @@ Container:
     Container(style: .card) { content }
     // styles: .plain | .card (default) | .elevated (shadow) | .outlined
 
-Flip card (two-sided flashcard; tap or VoiceOver "Flip" action toggles it):
+Flip card (two-sided flashcard; one button named by the visible face; tap, activate, or Space/Return
+with keyboard focus toggles it; the hidden face takes no input):
     // self-managing — tracks its own flipped state
     FlipCard {
         Text("Bonjour")
@@ -560,7 +587,8 @@ Flip card (two-sided flashcard; tap or VoiceOver "Flip" action toggles it):
     FlipCard(animation: .spring(duration: 0.5)) { front } back: { back }
     // axis: .horizontal (default, sweeps left/right) | .vertical (sweeps top/bottom)
     // animation: defaults to theme.motion.standardAnimation when omitted
-    // Each face is wrapped in a card surface; Reduce Motion replaces the 3D flip with a cross-fade.
+    // Each face is wrapped in a card surface; Reduce Motion replaces the 3D flip, and any
+    // animation: override, with a short cross-fade.
 
 Disclosure card (summary remains visible; detail expands inline):
     DisclosureCard(isExpanded: $isExpanded) { summary } detail: { detail }
@@ -591,8 +619,9 @@ Toast (transient overlay; roles: .info | .success | .warning | .error):
     .toast(isPresented: $showToast) { ToastView("Custom", role: .info) }
     // Apply .toast to a full-bleed parent (it anchors an overlay); top/bottom placement is safe-area-aware; honors Reduce Motion; swipe-to-dismiss always on.
     // A11y: announces to VoiceOver on appear and supports the escape (two-finger scrub) gesture to dismiss.
-    // Changing duration restarts the timer; adding an action cancels any pending timer.
-    // Replacing the message alone keeps the current deadline.
+    // Replacing a visible toast (message, role, icon) restarts its timer; a new message or role
+    // is announced again. Changing duration restarts the timer; adding an action cancels it.
+    // Custom content is not tracked: replacing it keeps the deadline and announces nothing.
 
 Async state container:
     AsyncContentView(state: profileState) { profile in
@@ -605,6 +634,7 @@ Async state container:
 
 Chat:
     ChatBubbleView(role: .user, content: "Hello")
+    // assistant content is Markdown: inline styles, plus paragraphs, lists, and code blocks as lines
     ChatBubbleView(role: .assistant, content: "Hi there")
     TypingIndicatorBubbleView()
     // structured-or-plain assistant bubble: renders `## ` sections when >= 2 are parsed, else falls back to plain markdown
@@ -619,15 +649,17 @@ Assistant conversation UI (streaming chat feature: quick-action chips + turn log
         // state: .idle | .streaming(String) | .complete(String) | .error(String)
         userLabel: { $0.actionLabel }, responseState: { $0.state },
         retryTitle: "Retry",
-        // optional, identifies every error turn's retry button for UI automation
-        retryAccessibilityIdentifier: "chat.retry",
         onRetry: { retry($0.id) },
         // optional, for structured completed responses
         autoPromotingHeadings: ["Summary", "Details"],
         // optional, RTL message text in an LTR app
         contentLayoutDirection: .rightToLeft
     )
+    // optional, identifies every error turn's retry button for UI automation
+    .retryAccessibilityIdentifier("chat.retry")
     // Actions must be Identifiable. Each action can be available, used, disabled, or hidden.
+    // Overflowing chips scroll horizontally with a fading edge. Unused chips that cannot be selected
+    // (disabled, isInteractionEnabled: false, or .disabled(true)) use theme.colors.disabled.
     AssistantQuickActionChipRow(
         actions: actions, isInteractionEnabled: !isBusy,
         // return .available to renew an action
@@ -637,7 +669,10 @@ Assistant conversation UI (streaming chat feature: quick-action chips + turn log
     .chipAccessibilityIdentifier { "assistant.chip.\($0.id)" }
     // Message field + send; add voiceInput for a mic that becomes stop + level ring while listening.
     // Write the live transcript into `draft`; the composer never clears it, so do that in onSend.
-    ChatComposer(text: $draft, prompt: "Message", isEnabled: !isBusy) { send(draft); draft = "" }
+    ChatComposer(text: $draft, prompt: "Message") { send(draft); draft = "" }
+        // blocks send and mic while the field stays editable, e.g. during a streaming reply
+        .sendDisabled(isBusy)
+    // .disabled(true) disables the whole composer; an active recording can still be stopped
     ChatComposer(
         text: $draft,
         voiceInput: ChatComposerVoiceInput(
@@ -646,6 +681,7 @@ Assistant conversation UI (streaming chat feature: quick-action chips + turn log
             onStart: { startDictation() }, onStop: { stopDictation() }
         )
     ) { send(draft) }
+    // .quoted wraps the body in the environment locale's quotation marks
     AssistantContextCard(title: "Example item", highlight: "Label", bodyText: "The sentence this item appeared in.", bodyStyle: .quoted, footnote: "From: Reference source")
     AssistantStatusBanner(message: "The assistant is temporarily unavailable.")
     AssistantUnavailableBanner(reason: "Turn on X in Settings to use this.", settingsAction: .init(title: "Open Settings", action: { openSettings() }))
@@ -687,9 +723,9 @@ Modifiers:
     // font + color from theme
     .designTextStyle(.headline)
     // text roles: .title | .headline | .body | .secondary | .caption | .error
-    // full type scale (font only, no color): DesignText("Label", slot: .title3Semibold)
-    // slot: one case per Typography member (base slots + weight ladder); DesignText(verbatim:slot:) for un-localized
-    // card surface with a selected state
+    // full type scale (font only, no color); one slot per Typography member (base slots + weight ladder)
+    .typography(.title3Semibold)
+    // card surface with a selected state: primary outline, selected trait, Reduce Transparency aware
     .designSelectableCardSurface(isSelected: true)
     // glass on iOS/macOS 26+, .ultraThinMaterial below
     .designAdaptiveSurface()
@@ -780,7 +816,7 @@ Use the showcase for reference, not reuse:
 
 - Components include VoiceOver support out of the box (labels, traits, hidden decorations, Reduce Motion, adjustable/scroll actions on paged controls). `SegmentedPicker` segments are buttons read with the caller's label, the badge as the value and the selected trait; scrolling an overflowing picker never changes its selection.
 - `ConfirmToolbarButton` pins to the trailing edge on iOS 27+ (`.topBarPinnedTrailing`, falling back to `.topBarTrailing`) and uses `.confirmationAction` elsewhere; `DismissToolbarButton` uses `.cancellationAction` on every platform.
-- Buttons a component renders internally take optional automation identifiers and hints, since you cannot apply modifiers to them: `DismissToolbarButton(accessibilityIdentifier:action:)`, `ConfirmToolbarButton(…, accessibilityIdentifier:, …)` and `AssistantConversationList(…, retryAccessibilityIdentifier:, …)`, or the builder form `DismissToolbarButton { … }.accessibilityIdentifier("sheet.close").accessibilityHint("Discards changes")` (`.retryAccessibilityIdentifier(_:)` / `.retryAccessibilityHint(_:)` on the list). `nil` (the default) keeps the system's own identifier. Hints are rendered verbatim, so pass localized text.
+- Buttons a component renders internally take optional automation identifiers and hints, since you cannot apply modifiers to them. Set them with methods of the component: `DismissToolbarButton { … }.accessibilityIdentifier("sheet.close").accessibilityHint("Discards changes")`, the same two on `ConfirmToolbarButton`, and `.retryAccessibilityIdentifier(_:)` / `.retryAccessibilityHint(_:)` on `AssistantConversationList`. `nil` (the default) keeps the system's own identifier. Hints are rendered verbatim, so pass localized text.
 - The package localizes only its own chrome (dismiss button, loading/typing announcements, error prefix, paginator + clear-search labels, the segmented picker's dot-badge value, questionnaire Back/Next/Done/Skip/Optional/progress labels, chat-composer placeholder, field name + send/voice button labels, floating action expanded/collapsed states) via a String Catalog in `Bundle.module`; supported locales are translated and validated in CI.
 - Content you pass in is rendered verbatim and is your app's responsibility to localize: `ThemeButton` titles, `SearchBar` and `ChatComposer` placeholders, `SelectionNode` titles, `TextInputField` titles and messages, `QuestionnaireQuestion` prompts/details/option titles/unit labels/boolean titles, `ListRow` text, `AvatarView` names, `ConfirmToolbarButton` accessibility label. Pass already-localized values (e.g. `String(localized:)`).
 

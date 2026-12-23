@@ -18,17 +18,6 @@ struct ControlAccessibilityTests {
         #expect(ConfirmToolbarButton(accessibilityLabel: "Save") {}.accessibility == ControlAccessibility())
     }
 
-    @Test("toolbar initializers accept an identifier")
-    func toolbarInitializersSetIdentifier() {
-        #expect(
-            DismissToolbarButton(accessibilityIdentifier: "sheet.close") {}.accessibility.identifier == "sheet.close"
-        )
-        #expect(
-            ConfirmToolbarButton(accessibilityLabel: "Save", accessibilityIdentifier: "sheet.save") {}
-                .accessibility.identifier == "sheet.save"
-        )
-    }
-
     @Test("builder methods set and clear identifier and hint")
     func toolbarBuildersSetAndClear() {
         let dismiss = DismissToolbarButton {}
@@ -44,7 +33,7 @@ struct ControlAccessibilityTests {
         #expect(confirm.accessibilityHint(nil).accessibility.hint == nil)
     }
 
-    @Test("conversation list retry accessibility comes from the initializer and builders")
+    @Test("conversation list retry accessibility comes from the builder methods")
     func conversationRetryAccessibility() {
         let list = AssistantConversationList(
             turns: [SampleTurn](),
@@ -52,13 +41,12 @@ struct ControlAccessibilityTests {
             userLabel: { $0.id },
             responseState: { $0.state },
             retryTitle: "Retry",
-            retryAccessibilityIdentifier: "chat.retry",
             onRetry: { _ in }
         )
-        #expect(list.retryAccessibility.identifier == "chat.retry")
+        #expect(list.retryAccessibility == ControlAccessibility())
 
-        let hinted = list.retryAccessibilityIdentifier("chat.retry.other").retryAccessibilityHint("Asks again")
-        #expect(hinted.retryAccessibility == ControlAccessibility(identifier: "chat.retry.other", hint: "Asks again"))
+        let hinted = list.retryAccessibilityIdentifier("chat.retry").retryAccessibilityHint("Asks again")
+        #expect(hinted.retryAccessibility == ControlAccessibility(identifier: "chat.retry", hint: "Asks again"))
     }
 
     @Test("renders toolbar buttons and a retry button with accessibility applied")
@@ -67,7 +55,8 @@ struct ControlAccessibilityTests {
             NavigationStack {
                 Text("Content")
                     .toolbar {
-                        DismissToolbarButton(accessibilityIdentifier: "sheet.close") {}
+                        DismissToolbarButton {}
+                            .accessibilityIdentifier("sheet.close")
                             .accessibilityHint("Discards changes")
                         ConfirmToolbarButton(accessibilityLabel: "Save") {}
                             .accessibilityIdentifier("sheet.save")

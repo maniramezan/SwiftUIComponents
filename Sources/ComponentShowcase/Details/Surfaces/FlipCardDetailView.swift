@@ -10,6 +10,14 @@ struct FlipCardDetailView: View {
     @State private var controlledFaceUp = true
     @Environment(\.designTheme) private var theme
 
+    private var animation: Animation? {
+        switch timing {
+        case 1: .linear(duration: 0.5)
+        case 2: .spring()
+        default: nil
+        }
+    }
+
     var body: some View {
         ShowcaseSection("Tap a card to flip it") {
             VStack(spacing: theme.spacing.threeUnits) {
@@ -24,45 +32,27 @@ struct FlipCardDetailView: View {
                     Text("Linear").tag(1)
                     Text("Spring").tag(2)
                 }
-                Toggle("Face up", isOn: $controlledFaceUp)
-                FlipCard(
-                    isFaceUp: $controlledFaceUp, axis: axis,
-                    animation: timing == 0 ? nil : timing == 1 ? .linear(duration: 0.5) : .spring()
-                ) {
-                    Text(front)
-                } back: {
-                    Text(back)
-                }
+                Toggle("Face up (controlled card)", isOn: $controlledFaceUp)
 
                 VStack(spacing: theme.spacing.oneUnit) {
-                    Text("Horizontal (self-managing)")
+                    Text("Self-managing")
                         .designTextStyle(.secondary)
-                    FlipCard(axis: .horizontal) {
-                        FlipCardDetailFlashcard(title: "Bonjour", subtitle: "French")
+                    FlipCard(axis: axis, animation: animation) {
+                        FlipCardDetailFlashcard(title: front, subtitle: "Front face")
                     } back: {
-                        FlipCardDetailFlashcard(title: "Hello", subtitle: "English")
-                    }
-                }
-
-                VStack(spacing: theme.spacing.oneUnit) {
-                    Text("Vertical (self-managing)")
-                        .designTextStyle(.secondary)
-                    FlipCard(axis: .vertical) {
-                        FlipCardDetailFlashcard(title: "Gracias", subtitle: "Spanish")
-                    } back: {
-                        FlipCardDetailFlashcard(title: "Thank you", subtitle: "English")
+                        FlipCardDetailFlashcard(title: back, subtitle: "Back face")
                     }
                 }
 
                 VStack(spacing: theme.spacing.oneUnit) {
                     Text("Controlled (external button)")
                         .designTextStyle(.secondary)
-                    FlipCard(isFaceUp: $controlledFaceUp) {
-                        FlipCardDetailFlashcard(title: "Danke", subtitle: "German")
+                    FlipCard(isFaceUp: $controlledFaceUp, axis: axis, animation: animation) {
+                        FlipCardDetailFlashcard(title: front, subtitle: "Front face")
                     } back: {
-                        FlipCardDetailFlashcard(title: "Thanks", subtitle: "English")
+                        FlipCardDetailFlashcard(title: back, subtitle: "Back face")
                     }
-                    ThemeButton("Flip", role: .secondary) { controlledFaceUp.toggle() }
+                    ThemeButton("Flip", variant: .secondary) { controlledFaceUp.toggle() }
                 }
             }
         }

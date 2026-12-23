@@ -23,6 +23,26 @@ struct ThemeProgressViewStyleTests {
         #expect(ThemeProgressMetrics.sweepOffset(trackWidth: 100, phase: 1) == 100)
     }
 
+    @Test("under Reduce Motion the indeterminate segment is centered and pulses, never leading-aligned")
+    func reducedMotionSegmentIsNotAFraction() {
+        let segments = [0, 0.25, 0.5, 0.75].map {
+            ThemeProgressMetrics.indeterminateSegment(trackWidth: 100, phase: $0, reducingMotion: true)
+        }
+        for segment in segments {
+            #expect(segment.width == 30)
+            #expect(segment.offset == 35)
+        }
+        #expect(segments[0].opacity == ThemeProgressMetrics.minimumPulseOpacity)
+        #expect(segments[2].opacity == 1)
+        #expect(segments[1].opacity > segments[0].opacity)
+    }
+
+    @Test("with motion the indeterminate segment sweeps at full opacity")
+    func movingSegment() {
+        let segment = ThemeProgressMetrics.indeterminateSegment(trackWidth: 100, phase: 0, reducingMotion: false)
+        #expect(segment == ThemeProgressSegment(width: 30, offset: -30))
+    }
+
     @Test("sweep phase stays within one period")
     func phaseIsBounded() {
         let phase = ThemeProgressMetrics.phase(at: Date(timeIntervalSinceReferenceDate: 12_345.6))

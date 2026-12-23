@@ -8,7 +8,7 @@
 /// designed to contrast with the primary fill; a not-yet-usable chip
 /// switches its text to the dedicated disabled-but-legible label color
 /// instead of dimming it.
-public enum AssistantQuickActionChipForegroundRole: Equatable, Sendable {
+enum AssistantQuickActionChipForegroundRole: Equatable, Sendable {
     /// Text drawn on the selected (used) chip's primary fill — `theme.colors.onPrimary`.
     case onSelectedFill
     /// Text on an available chip — `theme.colors.textPrimary`.
@@ -17,7 +17,7 @@ public enum AssistantQuickActionChipForegroundRole: Equatable, Sendable {
     case disabledText
 
     /// Resolves the chip's foreground role from its selection/enablement.
-    public static func resolve(isSelected: Bool, isEnabled: Bool) -> AssistantQuickActionChipForegroundRole {
+    static func resolve(isSelected: Bool, isEnabled: Bool) -> AssistantQuickActionChipForegroundRole {
         if isSelected { return .onSelectedFill }
         return isEnabled ? .primaryText : .disabledText
     }

@@ -14,14 +14,6 @@ struct LoadingDetailView: View {
                 Toggle("Message", isOn: $showsMessage)
                 LoadingView(showsMessage ? message : nil)
             }
-
-            ShowcaseSection("With message") {
-                LoadingView("Fetching components…")
-            }
-
-            ShowcaseSection("Without message") {
-                LoadingView()
-            }
         }
     }
 }

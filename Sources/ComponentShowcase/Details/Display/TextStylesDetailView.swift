@@ -3,6 +3,7 @@ import DesignSystem
 import SwiftUI
 
 struct TextStylesDetailView: View {
+    @State private var sample = "The quick brown fox"
     @Environment(\.designTheme) private var theme
 
     private let styles: [(label: String, role: TextRole)] = [
@@ -16,11 +17,15 @@ struct TextStylesDetailView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.twoUnits) {
+            ShowcaseSection("Sample") {
+                ShowcaseTextField("Sample text", text: $sample)
+            }
+
             ShowcaseSection("All text roles") {
                 VStack(alignment: .leading, spacing: theme.spacing.oneUnit) {
                     ForEach(styles, id: \.label) { item in
                         HStack(alignment: .firstTextBaseline) {
-                            Text(item.label)
+                            Text(sample)
                                 .designTextStyle(item.role)
                             Spacer()
                             Text(".\(item.label.lowercased().replacingOccurrences(of: " ", with: ""))")
@@ -34,22 +39,22 @@ struct TextStylesDetailView: View {
                 }
             }
 
-            ShowcaseSection("DesignText — pick a slot") {
-                DesignTextPlayground()
+            ShowcaseSection("typography(_:) — pick a slot") {
+                TypographySlotPlayground(sample: sample)
             }
 
             ShowcaseSection("Typography weight ladder") {
                 VStack(alignment: .leading, spacing: theme.spacing.oneUnit) {
-                    ForEach(WeightLadderSample.all) { sample in
+                    ForEach(WeightLadderSample.all) { rung in
                         HStack(alignment: .firstTextBaseline) {
-                            Text("The quick brown fox")
-                                .font(sample.font(theme.typography))
+                            Text(sample)
+                                .font(rung.font(theme.typography))
                             Spacer()
-                            Text(sample.name)
+                            Text(rung.name)
                                 .font(theme.typography.caption)
                                 .foregroundStyle(theme.colors.textSecondary)
                         }
-                        if sample.id != WeightLadderSample.all.last?.id {
+                        if rung.id != WeightLadderSample.all.last?.id {
                             Divider()
                         }
                     }
@@ -84,11 +89,11 @@ private struct WeightLadderSample: Identifiable {
     ]
 }
 
-/// Live controls for ``DesignText``: choose any ``TypographySlot`` and edit the sample
-/// string, then see the rendered result in that slot's themed font.
-private struct DesignTextPlayground: View {
+/// Live controls for `typography(_:)`: choose any ``TypographySlot`` and see the page's
+/// sample text in that slot's themed font.
+private struct TypographySlotPlayground: View {
+    let sample: String
     @State private var slot: TypographySlot = .body
-    @State private var sample: String = "The quick brown fox"
     @Environment(\.designTheme) private var theme
 
     var body: some View {
@@ -99,9 +104,8 @@ private struct DesignTextPlayground: View {
                 }
             }
 
-            ShowcaseTextField("Sample text", text: $sample)
-
-            DesignText(verbatim: sample, slot: slot)
+            Text(sample)
+                .typography(slot)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }

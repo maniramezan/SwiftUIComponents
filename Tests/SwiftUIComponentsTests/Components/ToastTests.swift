@@ -1,4 +1,4 @@
-import Components
+@testable import Components
 import SwiftUI
 import Testing
 import TestCommonsUI
@@ -142,6 +142,100 @@ private struct ToastTestHost: View {
             .onAppear { model.appeared = true }
     }
 }
+
+@MainActor
+@Suite("Toast replacement", .serialized)
+struct ToastReplacementTests {
+    @MainActor
+    @Observable
+    final class Model {
+        var isPresented = true
+        var message = "First"
+        var systemImage: String?
+        var announcements: [String] = []
+    }
+
+    private struct Host: View {
+        @Bindable var model: Model
+        let duration: Duration
+
+        var body: some View {
+            Color.clear.modifier(
+                ToastModifier(
+                    isPresented: $model.isPresented,
+                    edge: .bottom,
+                    duration: duration,
+                    message: ToastMessage(text: model.message, role: .info, systemImage: model.systemImage),
+                    announce: { model.announcements.append(String(localized: $0)) }
+                ) {
+                    Text(model.message)
+                }
+            )
+        }
+    }
+
+    private func wait(until condition: () -> Bool) async throws {
+        for _ in 0..<1500 {
+            if condition() { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(condition())
+    }
+
+    @Test("replacing a visible toast restarts its timer")
+    func restartsTimer() async throws {
+        let model = Model()
+        let host = HostedView(Host(model: model, duration: .seconds(4)), size: CGSize(width: 320, height: 200))
+        defer { host.close() }
+        try await wait { !model.announcements.isEmpty }
+        try await Task.sleep(for: .milliseconds(1500))
+        try #require(model.isPresented)
+
+        let clock = ContinuousClock()
+        let replaced = clock.now
+        model.message = "Second"
+        // Apply the change now; an offscreen window may not update until something lays it out.
+        _ = host.renderPNG()
+        try await wait { model.announcements.count == 2 }
+        try await wait { !model.isPresented }
+        // A full new countdown; the original one would have ended 2.5 seconds after the replacement.
+        #expect(clock.now - replaced >= .milliseconds(3900))
+    }
+
+    @Test("a replacement is announced, and a change that says the same thing is not")
+    func announcesReplacement() async throws {
+        let model = Model()
+        let host = HostedView(Host(model: model, duration: .seconds(30)), size: CGSize(width: 320, height: 200))
+        defer { host.close() }
+        try await wait { model.announcements == ["Information: First"] }
+        model.message = "Second"
+        try await wait { model.announcements == ["Information: First", "Information: Second"] }
+        model.systemImage = "star"
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(model.announcements == ["Information: First", "Information: Second"])
+    }
+}
+
+#if canImport(AppKit)
+    @MainActor
+    @Suite("Toast action target", .serialized)
+    struct ToastActionTargetTests {
+        @Test("the action responds across its minimum hit target, not only its text")
+        func actionHitTarget() throws {
+            var taps = 0
+            let host = HostedView(
+                ToastView("Item deleted", action: ToastAction("Go") { taps += 1 }),
+                size: CGSize(width: 320, height: 68)
+            )
+            defer { host.close() }
+            _ = host.waitForStableRender(minimumFrames: 3, requiredStableFrames: 2)
+            // The 44 point target spans 260...304 across and 12...56 up; the text sits in its middle.
+            try click(at: CGPoint(x: 282, y: 52), in: host.window)
+            try click(at: CGPoint(x: 282, y: 16), in: host.window)
+            #expect(taps == 2)
+        }
+    }
+#endif
 
 @MainActor
 @Suite("Toast anchoring", .serialized)

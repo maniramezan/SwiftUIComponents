@@ -8,6 +8,13 @@ import SwiftUI
 ///     .toggleStyle(ThemeToggleStyle())
 /// ```
 ///
+/// A toggle over several sources whose values differ is drawn mixed, with the thumb in the
+/// middle of the track, and turns every source on when activated.
+///
+/// ```swift
+/// Toggle("All items", sources: $items, isOn: \.isOn)
+///     .toggleStyle(ThemeToggleStyle())
+/// ```
 public struct ThemeToggleStyle: ToggleStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.designTheme) private var theme
@@ -20,24 +27,57 @@ public struct ThemeToggleStyle: ToggleStyle {
     ///
     /// - Parameter configuration: The label and binding provided by the `Toggle`.
     public func makeBody(configuration: Configuration) -> some View {
+        let state = ThemeToggleState(isOn: configuration.isOn, isMixed: configuration.isMixed)
         Button {
-            configuration.isOn.toggle()
+            configuration.isOn = state.valueAfterActivation
         } label: {
             HStack(spacing: theme.spacing.oneAndHalfUnits) {
                 configuration.label
                     .font(theme.typography.body)
                     .foregroundStyle(theme.colors.textPrimary)
                 Spacer(minLength: theme.spacing.oneUnit)
-                ThemeToggleCapsule(isOn: configuration.isOn)
+                ThemeToggleCapsule(state: state)
             }
         }
         .buttonStyle(.plain)
-        .animation(theme.motion.animation(reducingMotion: reduceMotion), value: configuration.isOn)
+        .animation(theme.motion.animation(reducingMotion: reduceMotion), value: state)
         .opacity(theme.controls.opacity(isEnabled: isEnabled))
         .accessibilityRepresentation {
-            Toggle(isOn: configuration.$isOn) {
-                configuration.label
+            if configuration.isMixed {
+                // Two sources that disagree are how the system toggle describes a mixed value.
+                Toggle(sources: [configuration.$isOn, .constant(!configuration.isOn)], isOn: \.self) {
+                    configuration.label
+                }
+            } else {
+                Toggle(isOn: configuration.$isOn) {
+                    configuration.label
+                }
             }
+        }
+    }
+}
+
+/// What a ``ThemeToggleStyle`` toggle shows.
+enum ThemeToggleState: Equatable {
+    case off
+    case on
+    case mixed
+
+    init(isOn: Bool, isMixed: Bool) {
+        self = isMixed ? .mixed : isOn ? .on : .off
+    }
+
+    /// The value to write when the toggle is activated. A mixed toggle turns everything on,
+    /// as the system toggle does.
+    var valueAfterActivation: Bool {
+        self != .on
+    }
+
+    var thumbAlignment: Alignment {
+        switch self {
+        case .off: .leading
+        case .on: .trailing
+        case .mixed: .center
         }
     }
 }
@@ -47,7 +87,7 @@ public struct ThemeToggleStyle: ToggleStyle {
 /// A dedicated `View` type — rather than an inline `@ViewBuilder` method —
 /// so SwiftUI can diff and update it independently of the surrounding label.
 private struct ThemeToggleCapsule: View {
-    let isOn: Bool
+    let state: ThemeToggleState
 
     @Environment(\.designTheme) private var theme
 
@@ -57,15 +97,16 @@ private struct ThemeToggleCapsule: View {
         // single matching token, so it's expressed as `sixUnits + halfUnit`
         // (48 + 4 = 52pt) to keep it theme-derived rather than a bare literal.
         RoundedRectangle(cornerRadius: theme.radius.pill, style: .continuous)
-            .fill(isOn ? theme.colors.primary : theme.colors.containerSecondary)
+            .fill(state == .off ? theme.colors.containerSecondary : theme.colors.primary)
             .frame(width: theme.spacing.sixUnits + theme.spacing.halfUnit, height: theme.spacing.fourUnits)
-            .overlay(alignment: isOn ? .trailing : .leading) {
-                // The thumb is always white, matching the native platform
-                // toggle's thumb color in both light and dark appearances —
-                // not a themed surface color.
+            .overlay(alignment: state.thumbAlignment) {
                 Circle()
-                    .fill(Color.white)
-                    .shadow(color: theme.colors.shadow.opacity(0.18), radius: 1, y: 1)
+                    .fill(theme.colors.onPrimary)
+                    .shadow(
+                        color: theme.colors.shadow.opacity(0.18),
+                        radius: theme.stroke.thin,
+                        y: theme.stroke.thin
+                    )
                     .padding(theme.spacing.halfUnit)
             }
     }
@@ -73,10 +114,14 @@ private struct ThemeToggleCapsule: View {
 
 #Preview("Design Toggle") {
     @Previewable @State var isEnabled = true
+    @Previewable @State var items = [true, false]
 
     PreviewContent { theme in
-        Toggle("Enable notifications", isOn: $isEnabled)
-            .toggleStyle(ThemeToggleStyle())
-            .padding(theme.spacing.twoUnits)
+        VStack(spacing: theme.spacing.oneUnit) {
+            Toggle("Enable notifications", isOn: $isEnabled)
+            Toggle(sources: $items, isOn: \.self) { Text("All items") }
+        }
+        .toggleStyle(ThemeToggleStyle())
+        .padding(theme.spacing.twoUnits)
     }
 }

@@ -3,8 +3,8 @@ import Foundation
 /// Runtime state passed to custom ``TitledPageView`` title and footer builders.
 ///
 /// Every time the active page changes or the scroll position updates,
-/// `TitledPageView` rebuilds any custom `titleContent` and `footerContent`
-/// closures with a fresh `TitledPageViewContext`. Use the properties here to
+/// `TitledPageView` runs the builders set with ``TitledPageView/titleContent(_:)`` and
+/// ``TitledPageView/footerContent(_:)`` again with a fresh `TitledPageViewContext`. Use the properties here to
 /// drive your custom UI — for example, to display the current title, render a
 /// custom progress bar, or enable a "next" button when ``nextTitle`` is
 /// non-nil.
@@ -28,7 +28,9 @@ public struct TitledPageViewContext<ID: Hashable> {
     /// Whole values (e.g. `1.0`) represent a fully snapped page. Fractional
     /// values (e.g. `1.4`) represent an in-flight drag between two pages. Use
     /// this to drive custom animations that track the user's finger, such as a
-    /// scrubbing progress bar or a cross-fading title.
+    /// scrubbing progress bar or a cross-fading title. The value falls slightly
+    /// below `0` or above the last index while the first or last page
+    /// rubber-bands, so clamp it for views that need a bounded range.
     public let progress: Double
 
     /// Total number of pages represented by the paged view.
@@ -51,10 +53,8 @@ public struct TitledPageViewContext<ID: Hashable> {
     /// Navigates to the page at the given zero-based index.
     ///
     /// Calls to this closure are safe to make from a button action or gesture
-    /// handler inside a builder. The navigation respects the component's
-    /// current animation and unidirectional-mode constraints — forward-only
-    /// navigation is enforced automatically when the peek direction is
-    /// ``PaginationPeekDirection/unidirectional``.
+    /// handler inside a builder. The navigation uses the component's animation
+    /// and honors Reduce Motion.
     ///
     /// - Parameter index: The zero-based index of the destination page.
     ///   Out-of-range values are ignored.
