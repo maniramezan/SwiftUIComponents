@@ -52,7 +52,7 @@ See <doc:QuestionnaireGuide> for composition guidance and additional survey form
 ### Buttons
 
 - ``ThemeButton``
-- ``ThemeButtonRole``
+- ``ThemeButtonVariant``
 - ``ThemeButtonStyle``
 - ``CompactActionButton``
 - ``FloatingActionButton``

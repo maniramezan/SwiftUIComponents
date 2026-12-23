@@ -68,7 +68,7 @@ struct AsyncContentDetailView: View {
                 }
                 .border(theme.colors.border)
                 Stepper("Page limit: \(pageLimit)", value: $pageLimit, in: 1...10)
-                ThemeButton("Reset", role: .secondary) {
+                ThemeButton("Reset", variant: .secondary) {
                     pageCount = 1
                 }
             }
