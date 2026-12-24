@@ -2,6 +2,10 @@
 
 Themeable, cross-platform SwiftUI building blocks targeting **macOS 15**, **iOS 18**, and **Mac Catalyst 18**. The package ships four SwiftPM library products: `DesignSystem` (tokens), `Components` (reusable views and modifiers), `SwiftUIComponentsDynamic` (one dynamic image vending both, for apps whose own modules are dynamic frameworks), and `ComponentShowcase` (example screens).
 
+## AI integration
+
+For work in a consuming app, use the [SwiftUIComponents integration skill](skills/swiftuicomponents/SKILL.md) to choose components and apply the active theme. To install it locally, copy `skills/swiftuicomponents` into your agent’s skills directory.
+
 ## Libraries
 
 | Library | Purpose |
