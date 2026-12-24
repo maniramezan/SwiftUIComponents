@@ -2,17 +2,39 @@ import DesignSystem
 import SwiftUI
 
 public extension View {
-    /// Applies a themed card background.
+    /// Applies the theme's rounded card fill.
+    ///
+    /// ```swift
+    /// Text("Card content")
+    ///     .padding()
+    ///     .designCardSurface()
+    /// ```
+    ///
+    /// - Parameter showStroke: Whether to draw a hairline border. Defaults to `true`.
     func designCardSurface(showStroke: Bool = true) -> some View {
         modifier(CardSurface(showStroke: showStroke))
     }
 
-    /// Applies a themed capsule background.
+    /// Applies the theme's capsule fill and matching foreground color.
+    ///
+    /// ```swift
+    /// Text("Tag")
+    ///     .designPillMetrics()
+    ///     .designCapsuleSurface(isSelected: true)
+    /// ```
+    ///
+    /// - Parameter isSelected: Whether to use the selected colors. Defaults to `false`.
     func designCapsuleSurface(isSelected: Bool = false) -> some View {
         modifier(CapsuleSurface(isSelected: isSelected))
     }
 
-    /// Applies a themed input field background.
+    /// Applies the theme's input field fill and hairline border.
+    ///
+    /// ```swift
+    /// TextField("Email", text: $email)
+    ///     .padding()
+    ///     .designInputSurface()
+    /// ```
     func designInputSurface() -> some View {
         modifier(InputSurface())
     }

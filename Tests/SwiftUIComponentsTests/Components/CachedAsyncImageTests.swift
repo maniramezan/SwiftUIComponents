@@ -6,6 +6,10 @@ import Testing
 
 @testable import Components
 
+#if canImport(AppKit)
+    import AppKit
+#endif
+
 @MainActor
 @Suite("CachedAsyncImage", .serialized)
 struct CachedAsyncImageTests {
@@ -35,6 +39,38 @@ struct CachedAsyncImageTests {
             base64Encoded:
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a5N8AAAAASUVORK5CYII=")
         ?? Data()
+
+    @Test("Images are decoded off the main thread")
+    func decodesOffMainThread() async {
+        await confirmation { decoded in
+            let image = await CachedImageDecoder.decode(Self.png) {
+                #expect(!Thread.isMainThread)
+                decoded()
+            }
+            #expect(image != nil)
+        }
+        #expect(await CachedImageDecoder.decode(Data()) == nil)
+    }
+
+    #if canImport(AppKit)
+        @Test("A PDF stays a vector image, while a bitmap is replaced by its decoded pixels")
+        func vectorImagesAreNotRasterized() throws {
+            let pdf = NSMutableData()
+            var page = CGRect(x: 0, y: 0, width: 20, height: 10)
+            let consumer = try #require(CGDataConsumer(data: pdf))
+            let context = try #require(CGContext(consumer: consumer, mediaBox: &page, nil))
+            context.beginPDFPage(nil)
+            context.fill([page])
+            context.endPDFPage()
+            context.closePDF()
+
+            let vector = try #require(CachedImageDecoder.nsImage(from: pdf as Data))
+            #expect(vector.size == page.size)
+            #expect(vector.representations.map { $0 is NSPDFImageRep } == [true])
+            let bitmap = try #require(CachedImageDecoder.nsImage(from: Self.png))
+            #expect(!bitmap.representations.contains { $0 is NSBitmapImageRep })
+        }
+    #endif
 
     @Test("The production loader decodes once per current request and isolates stores")
     func storeIdentity() async throws {

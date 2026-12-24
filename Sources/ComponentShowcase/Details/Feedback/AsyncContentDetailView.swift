@@ -64,25 +64,20 @@ struct AsyncContentDetailView: View {
                 // The sentinel is always on screen here, so each appearance simulates one page
                 // load; `triggerID` becomes `nil` once the limit is reached, ending pagination.
                 LoadMoreFooter(triggerID: pageCount < pageLimit ? pageCount : nil, isLoadingMore: isLoadingMore) {
-                    loadNextPage()
+                    isLoadingMore = true
                 }
                 .border(theme.colors.border)
                 Stepper("Page limit: \(pageLimit)", value: $pageLimit, in: 1...10)
-                ThemeButton("Reset", role: .secondary) {
+                ThemeButton("Reset", variant: .secondary) {
                     pageCount = 1
                 }
             }
         }
-    }
-}
-
-extension AsyncContentDetailView {
-    /// Simulates fetching one more page, ignoring triggers while a fetch is in flight.
-    fileprivate func loadNextPage() {
-        guard !isLoadingMore else { return }
-        isLoadingMore = true
-        Task {
+        // Simulates fetching one more page; leaving the page cancels the fetch.
+        .task(id: isLoadingMore) {
+            guard isLoadingMore else { return }
             try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
             pageCount += 1
             isLoadingMore = false
         }

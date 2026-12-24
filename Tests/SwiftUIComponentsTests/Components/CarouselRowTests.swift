@@ -56,59 +56,7 @@ func peekClampsVisibleCount() {
     #expect(clamped == one)
 }
 
-// MARK: - edgeFade
-
-@Test("edgeFade reports no fade when content fits")
-func edgeFadeNoneWhenFits() {
-    let edges = CarouselRowMath.edgeFade(contentOffsetX: 0, contentWidth: 200, viewportWidth: 300)
-    #expect(edges.leading == false)
-    #expect(edges.trailing == false)
-}
-
-@Test("edgeFade fades only the trailing edge at the start")
-func edgeFadeTrailingOnlyAtStart() {
-    let edges = CarouselRowMath.edgeFade(contentOffsetX: 0, contentWidth: 600, viewportWidth: 300)
-    #expect(edges.leading == false)
-    #expect(edges.trailing == true)
-}
-
-@Test("edgeFade fades only the leading edge at the end")
-func edgeFadeLeadingOnlyAtEnd() {
-    let edges = CarouselRowMath.edgeFade(contentOffsetX: 300, contentWidth: 600, viewportWidth: 300)
-    #expect(edges.leading == true)
-    #expect(edges.trailing == false)
-}
-
-@Test("edgeFade fades both edges in the middle")
-func edgeFadeBothInMiddle() {
-    let edges = CarouselRowMath.edgeFade(contentOffsetX: 150, contentWidth: 600, viewportWidth: 300)
-    #expect(edges.leading == true)
-    #expect(edges.trailing == true)
-}
-
-// MARK: - accessibilityStep
-
-@Test("accessibilityStep advances forward on the trailing edge in LTR")
-func accessibilityStepTrailingLTR() {
-    #expect(CarouselRowMath.accessibilityStep(for: .trailing, layoutDirection: .leftToRight) == 1)
-    #expect(CarouselRowMath.accessibilityStep(for: .leading, layoutDirection: .leftToRight) == -1)
-}
-
-@Test("accessibilityStep flips leading and trailing under RTL")
-func accessibilityStepFlipsRTL() {
-    #expect(CarouselRowMath.accessibilityStep(for: .trailing, layoutDirection: .rightToLeft) == -1)
-    #expect(CarouselRowMath.accessibilityStep(for: .leading, layoutDirection: .rightToLeft) == 1)
-}
-
-// MARK: - clampedIndex & pageStride
-
-@Test("clampedIndex constrains to the valid range")
-func clampedIndexConstrains() {
-    #expect(CarouselRowMath.clampedIndex(-3, count: 5) == 0)
-    #expect(CarouselRowMath.clampedIndex(10, count: 5) == 4)
-    #expect(CarouselRowMath.clampedIndex(2, count: 5) == 2)
-    #expect(CarouselRowMath.clampedIndex(0, count: 0) == 0)
-}
+// MARK: - pageStride
 
 @Test("pageStride matches the visible count for peeking rows and one otherwise")
 func pageStrideMatchesSizing() {
@@ -120,14 +68,14 @@ func pageStrideMatchesSizing() {
 // MARK: - Construction
 
 @MainActor
-@Test("CarouselRow builds via both initializers")
+@Test("CarouselRow builds via every initializer")
 func carouselRowConstruction() {
     _ = CarouselRow(1...5, id: \.self) { Text("\($0)") }
     _ = CarouselRow(CarouselTestItem.samples) { Text($0.title) }
     _ = CarouselRow(1...5, id: \.self) { value, index in
         Text("\(index): \(value)")
     }
-    _ = CarouselRow(CarouselTestItem.samples) { item, index in
+    _ = CarouselRow(CarouselTestItem.samples, id: \.id) { item, index in
         Text("\(index): \(item.title)")
     }
     // empty → EmptyView path
@@ -187,9 +135,8 @@ func carouselRowFitContentRenders() {
 func stepScrollAdvancesToTarget() {
     var target: Int?
     let scrollContent = CarouselRowScrollContent(
-        items: Array(1...6), idKeyPath: \Int.self, sizing: .fitContent, spacing: 16,
+        items: CarouselRowItems(base: Array(1...6), idKeyPath: \Int.self), sizing: .fitContent, spacing: 16,
         snapping: .free, rows: 2, rowHeight: 80, content: { value, _ in Text(value.formatted()) },
-        viewportWidth: .constant(300), geometry: .constant(CarouselGeometry()),
         scrollTarget: Binding(get: { target }, set: { target = $0 })
     )
     scrollContent.stepScroll(edge: .trailing)
@@ -198,6 +145,40 @@ func stepScrollAdvancesToTarget() {
     #expect(target == 5)
     scrollContent.stepScroll(edge: .leading)
     #expect(target == 3)
+}
+
+// MARK: - Item numbering
+
+@Test("Row items keep the collection's order, identity, and zero-based positions")
+func rowItemsNumberTheCollection() {
+    let slice = CarouselTestItem.samples[1...]
+    let items = CarouselRowItems(base: slice, idKeyPath: \.id)
+    #expect(items.map(\.id) == [2, 3])
+    #expect(items.map(\.position) == [0, 1])
+    #expect(items.map(\.element) == Array(slice))
+}
+
+@Test("Reading one row item reads only that element")
+func rowItemsReadOnDemand() {
+    let base = CountingCollection(count: 1_000)
+    let items = CarouselRowItems(base: base, idKeyPath: \.self)
+    #expect(items[500].position == 500)
+    #expect(base.reads.count == 1)
+}
+
+/// Counts element reads.
+private struct CountingCollection: RandomAccessCollection {
+    final class Reads { var count = 0 }
+
+    let count: Int
+    let reads = Reads()
+    var startIndex: Int { 0 }
+    var endIndex: Int { count }
+
+    subscript(position: Int) -> Int {
+        reads.count += 1
+        return position
+    }
 }
 
 // MARK: - Fixtures

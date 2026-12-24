@@ -3,35 +3,48 @@ import SwiftUI
 /// Toolbar confirmation button pinned at the trailing edge when the system supports it.
 ///
 /// Accepts a configurable system image and accessibility label. Use this as the standard
-/// save, add, or accept button in sheets and modal presentations. Attach an automation
-/// identifier or VoiceOver hint with ``accessibilityIdentifier(_:)`` and ``accessibilityHint(_:)``.
+/// save, add, or accept button in sheets and modal presentations. Disable it with
+/// ``disabled(_:)``, and attach an automation identifier or VoiceOver hint with
+/// ``accessibilityIdentifier(_:)`` and ``accessibilityHint(_:)``.
+///
+/// ```swift
+/// .toolbar {
+///     ConfirmToolbarButton(accessibilityLabel: "Save") { save() }
+///         .disabled(!hasChanges)
+/// }
+/// ```
 public struct ConfirmToolbarButton: ToolbarContent {
     private let systemImage: String
     private let accessibilityLabel: String
-    private let isDisabled: Bool
+    private(set) var isDisabled = false
     private let action: () -> Void
-    private(set) var accessibility: ControlAccessibility
+    private(set) var accessibility = ControlAccessibility()
 
     /// Creates a confirm toolbar button.
     /// - Parameters:
     ///   - systemImage: SF Symbol name for the button icon. Defaults to `"checkmark"`.
     ///   - accessibilityLabel: VoiceOver label describing the action.
-    ///   - accessibilityIdentifier: Optional identifier for UI automation. `nil` keeps the
-    ///     system default.
-    ///   - isDisabled: Whether the button is disabled.
     ///   - action: Closure invoked on tap.
     public init(
         systemImage: String = "checkmark",
         accessibilityLabel: String,
-        accessibilityIdentifier: String? = nil,
-        isDisabled: Bool = false,
         action: @escaping () -> Void
     ) {
         self.systemImage = systemImage
         self.accessibilityLabel = accessibilityLabel
-        self.isDisabled = isDisabled
         self.action = action
-        self.accessibility = ControlAccessibility(identifier: accessibilityIdentifier)
+    }
+
+    /// Returns a copy whose button is disabled.
+    ///
+    /// Toolbar content has no `disabled(_:)` of its own, and applying the view modifier outside
+    /// `toolbar` would disable the whole screen.
+    ///
+    /// - Parameter isDisabled: Whether the button ignores taps.
+    public func disabled(_ isDisabled: Bool) -> Self {
+        var copy = self
+        copy.isDisabled = isDisabled
+        return copy
     }
 
     /// Returns a copy whose button carries `identifier` for UI automation; `nil` removes it.
@@ -113,7 +126,8 @@ struct ToolbarConfirmationContent: View {
         Text("No changes made")
             .navigationTitle("Edit")
             .toolbar {
-                ConfirmToolbarButton(accessibilityLabel: "Save", isDisabled: true) {}
+                ConfirmToolbarButton(accessibilityLabel: "Save") {}
+                    .disabled(true)
             }
     }
 }

@@ -3,7 +3,6 @@ import SwiftUI
 
 /// A themed, horizontally paged view with a synchronized title header.
 ///
-///
 /// `TitledPageView` renders each element of a collection as a full-width
 /// page inside a paging `ScrollView`. Above the pages, a title strip shows the
 /// current page's title and optionally peeks the adjacent pages' titles to
@@ -51,7 +50,7 @@ import SwiftUI
 /// with SwiftUI's standard `.onChange(of:)` modifier:
 ///
 /// ```swift
-/// @State private var selectedID = pages.first!.id
+/// @State private var selectedID = 0
 ///
 /// TitledPageView(pages, selection: $selectedID, title: \.title) { page in
 ///     PageBody(page: page)
@@ -62,12 +61,26 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// For context beyond just the id — such as the new page's title, index, or
-/// scroll progress — supply a custom `titleContent` or `footerContent` builder.
-/// Those builders receive a ``TitledPageViewContext`` value on every render,
-/// which carries ``TitledPageViewContext/currentTitle``,
-/// ``TitledPageViewContext/activeIndex``, ``TitledPageViewContext/progress``,
-/// and more.
+/// ## Customizing the title and footer
+///
+/// ``titleAlignment(_:)`` and ``indicatorStyle(_:)`` adjust the default title strip and
+/// page indicator. ``titleContent(_:)`` and ``footerContent(_:)`` replace them. The builders
+/// receive a ``TitledPageViewContext``, which carries the current title, index, page count,
+/// scroll progress, and an action that selects a page:
+///
+/// ```swift
+/// TitledPageView(pages, selection: $selectedID, title: \.title) { page in
+///     PageBody(page: page)
+/// }
+/// .titleContent { context in
+///     Text(context.currentTitle)
+/// }
+/// .footerContent { context in
+///     Button("Next") { context.selectPage(context.activeIndex + 1) }
+/// }
+/// ```
+///
+/// These four are methods of `TitledPageView`, so call them before any other view modifier.
 ///
 /// ## Layout requirement
 ///
@@ -75,38 +88,55 @@ import SwiftUI
 /// so it must be placed inside a parent that proposes a finite horizontal
 /// width (a root view, a `VStack`, a sized container). Embedding inside an
 /// `HStack` with intrinsic-width siblings can collapse the page width to 0.
-public struct TitledPageView<Data, ID, PageContent>: View
+public struct TitledPageView<Data, ID, PageContent, TitleContent, FooterContent>: View
 where
     Data: RandomAccessCollection,
     ID: Hashable,
-    PageContent: View
+    PageContent: View,
+    TitleContent: View,
+    FooterContent: View
 {
 
     // MARK: - Stored properties
 
     let collection: TitledPageCollection<Data.Element, ID>
-    let titleAlignment: TitledPageTitleAlignment
-    let indicatorStyle: PaginationIndicatorStyle
-    let customTitle: ((TitledPageViewContext<ID>) -> AnyView)?
-    let customFooter: ((TitledPageViewContext<ID>) -> AnyView)?
     let content: (Data.Element) -> PageContent
+    let customTitle: ((TitledPageViewContext<ID>) -> TitleContent)?
+    let customFooter: ((TitledPageViewContext<ID>) -> FooterContent)?
+    private(set) var alignment = TitledPageTitleAlignment.automatic
+    private(set) var indicator = PaginationIndicatorStyle.dots
 
     @Binding var selection: ID
 
-    @State var scrollOffsetX: CGFloat = 0
-    @State var viewportWidth: CGFloat = 0
-    /// Visual offset applied to the page content during the swipe-hint animation.
-    /// Zero at all other times.
-    @State var swipeHintOffset: CGFloat = 0
-    @State var isSwipeHintPlaying: Bool = false
+    @State private var scroll = TitledPageScrollState()
 
-    // MARK: - Initializers
+    // MARK: - Body
+
+    /// The SwiftUI body for the paged view.
+    public var body: some View {
+        if !collection.entries.isEmpty {
+            TitledPageViewPagedContent(
+                collection: collection,
+                titleAlignment: alignment,
+                indicatorStyle: indicator,
+                customTitle: customTitle,
+                customFooter: customFooter,
+                content: content,
+                scroll: scroll,
+                selection: $selection
+            )
+        }
+    }
+}
+
+// MARK: - Initializers
+
+public extension TitledPageView where TitleContent == EmptyView, FooterContent == EmptyView {
 
     /// Creates a paged view over a collection.
     ///
     /// - Parameters:
-    ///   - pages: The page data. Must be non-empty for the view to render
-    ///     content; an empty collection produces an `EmptyView`.
+    ///   - pages: The page data. An empty collection renders nothing.
     ///   - selection: Two-way binding to the id of the currently visible page.
     ///     `TitledPageView` writes a new value through this binding whenever
     ///     the active page changes — on swipe, header-title tap, or
@@ -116,141 +146,101 @@ where
     ///   - title: KeyPath that yields the display title for each page. The
     ///     title is shown in the header strip and used as the VoiceOver
     ///     label for each page.
-    ///   - titleAlignment: How to position the default title strip. Defaults
-    ///     to ``TitledPageTitleAlignment/automatic`` to preserve the style's
-    ///     existing title peek behavior.
-    ///   - indicatorStyle: How — or whether — to draw the page-position
-    ///     indicator. Defaults to ``PaginationIndicatorStyle/dots``.
     ///   - content: A view builder that produces the body for each page.
-    public init(
+    init(
         _ pages: Data,
         selection: Binding<ID>,
         id: KeyPath<Data.Element, ID>,
         title: KeyPath<Data.Element, String>,
-        titleAlignment: TitledPageTitleAlignment = .automatic,
-        indicatorStyle: PaginationIndicatorStyle = .dots,
         @ViewBuilder content: @escaping (Data.Element) -> PageContent
     ) {
-        self.collection = TitledPageCollection(pages, id: id, title: title)
-        self._selection = selection
-        self.titleAlignment = titleAlignment
-        self.indicatorStyle = indicatorStyle
-        self.customTitle = nil
-        self.customFooter = nil
-        self.content = content
+        self.init(
+            collection: TitledPageCollection(pages, id: id, title: title),
+            content: content,
+            customTitle: nil,
+            customFooter: nil,
+            selection: selection
+        )
     }
 
-    /// Creates a paged view with custom title and footer builders.
+    /// Creates a paged view over a collection whose elements are
+    /// `Identifiable`. The id is derived automatically.
     ///
     /// - Parameters:
-    ///   - pages: The page data. Must be non-empty for the view to render
-    ///     content; an empty collection produces an `EmptyView`.
+    ///   - pages: The page data. An empty collection renders nothing.
     ///   - selection: Two-way binding to the id of the currently visible page.
     ///     `TitledPageView` writes a new value through this binding whenever
     ///     the active page changes. Observe page changes with
     ///     `.onChange(of: selection)`.
-    ///   - id: KeyPath that yields a unique, stable id for each page.
     ///   - title: KeyPath that yields the display title for each page. The
-    ///     title remains the VoiceOver label for each page.
-    ///   - titleContent: A view builder that replaces the default title strip.
-    ///   - footerContent: A view builder that replaces the default indicator.
+    ///     title is shown in the header strip and used as the VoiceOver
+    ///     label for each page.
     ///   - content: A view builder that produces the body for each page.
-    public init<TitleContent: View, FooterContent: View>(
+    init(
         _ pages: Data,
         selection: Binding<ID>,
-        id: KeyPath<Data.Element, ID>,
         title: KeyPath<Data.Element, String>,
-        @ViewBuilder titleContent: @escaping (TitledPageViewContext<ID>) -> TitleContent,
-        @ViewBuilder footerContent: @escaping (TitledPageViewContext<ID>) -> FooterContent,
         @ViewBuilder content: @escaping (Data.Element) -> PageContent
-    ) {
-        self.collection = TitledPageCollection(pages, id: id, title: title)
-        self._selection = selection
-        self.titleAlignment = .automatic
-        self.indicatorStyle = .hidden
-        self.customTitle = { AnyView(titleContent($0)) }
-        self.customFooter = { AnyView(footerContent($0)) }
-        self.content = content
+    ) where Data.Element: Identifiable, ID == Data.Element.ID {
+        self.init(pages, selection: selection, id: \.id, title: title, content: content)
     }
+}
 
-    /// Creates a paged view with a custom title builder and default footer.
+// MARK: - Modifiers
+
+public extension TitledPageView {
+
+    /// Positions the default title strip.
     ///
-    /// - Parameters:
-    ///   - pages: The page data. Must be non-empty for the view to render
-    ///     content; an empty collection produces an `EmptyView`.
-    ///   - selection: Two-way binding to the id of the currently visible page.
-    ///     `TitledPageView` writes a new value through this binding whenever
-    ///     the active page changes. Observe page changes with
-    ///     `.onChange(of: selection)`.
-    ///   - id: KeyPath that yields a unique, stable id for each page.
-    ///   - title: KeyPath that yields the display title for each page. The
-    ///     title remains the VoiceOver label for each page.
-    ///   - indicatorStyle: How — or whether — to draw the page-position
-    ///     indicator below the pages.
-    ///   - titleContent: A view builder that replaces the default title strip.
-    ///   - content: A view builder that produces the body for each page.
-    public init<TitleContent: View>(
-        _ pages: Data,
-        selection: Binding<ID>,
-        id: KeyPath<Data.Element, ID>,
-        title: KeyPath<Data.Element, String>,
-        indicatorStyle: PaginationIndicatorStyle = .dots,
-        @ViewBuilder titleContent: @escaping (TitledPageViewContext<ID>) -> TitleContent,
-        @ViewBuilder content: @escaping (Data.Element) -> PageContent
-    ) {
-        self.collection = TitledPageCollection(pages, id: id, title: title)
-        self._selection = selection
-        self.titleAlignment = .automatic
-        self.indicatorStyle = indicatorStyle
-        self.customTitle = { AnyView(titleContent($0)) }
-        self.customFooter = nil
-        self.content = content
-    }
-
-    /// Creates a paged view with the default title strip and a custom footer.
+    /// A value other than ``TitledPageTitleAlignment/automatic`` wins over
+    /// ``PaginationStyle/titleAlignment`` from the environment. Has no effect once
+    /// ``titleContent(_:)`` replaces the strip.
     ///
-    /// - Parameters:
-    ///   - pages: The page data. Must be non-empty for the view to render
-    ///     content; an empty collection produces an `EmptyView`.
-    ///   - selection: Two-way binding to the id of the currently visible page.
-    ///     `TitledPageView` writes a new value through this binding whenever
-    ///     the active page changes. Observe page changes with
-    ///     `.onChange(of: selection)`.
-    ///   - id: KeyPath that yields a unique, stable id for each page.
-    ///   - title: KeyPath that yields the display title for each page. The
-    ///     title is shown in the header strip and used as the VoiceOver label
-    ///     for each page.
-    ///   - titleAlignment: How to position the default title strip.
-    ///   - footerContent: A view builder that replaces the default indicator.
-    ///   - content: A view builder that produces the body for each page.
-    public init<FooterContent: View>(
-        _ pages: Data,
-        selection: Binding<ID>,
-        id: KeyPath<Data.Element, ID>,
-        title: KeyPath<Data.Element, String>,
-        titleAlignment: TitledPageTitleAlignment = .automatic,
-        @ViewBuilder footerContent: @escaping (TitledPageViewContext<ID>) -> FooterContent,
-        @ViewBuilder content: @escaping (Data.Element) -> PageContent
-    ) {
-        self.collection = TitledPageCollection(pages, id: id, title: title)
-        self._selection = selection
-        self.titleAlignment = titleAlignment
-        self.indicatorStyle = .hidden
-        self.customTitle = nil
-        self.customFooter = { AnyView(footerContent($0)) }
-        self.content = content
+    /// - Parameter alignment: The alignment to use. `.automatic`, the default for a new view,
+    ///   defers to the inherited style.
+    func titleAlignment(_ alignment: TitledPageTitleAlignment) -> Self {
+        var copy = self
+        copy.alignment = alignment
+        return copy
     }
 
-    // MARK: - Body
+    /// Chooses how — or whether — the page-position indicator is drawn below the pages.
+    ///
+    /// The indicator is omitted while there are fewer than two pages. Has no effect once
+    /// ``footerContent(_:)`` replaces it.
+    ///
+    /// - Parameter style: The indicator to draw. A new view uses ``PaginationIndicatorStyle/dots``.
+    func indicatorStyle(_ style: PaginationIndicatorStyle) -> Self {
+        var copy = self
+        copy.indicator = style
+        return copy
+    }
 
-    /// The SwiftUI body for the paged view.
-    public var body: some View {
-        Group {
-            if collection.entries.isEmpty {
-                EmptyView()
-            } else {
-                pagedBody
-            }
-        }
+    /// Replaces the default title strip.
+    ///
+    /// Page titles remain the VoiceOver labels of their pages.
+    ///
+    /// - Parameter content: A view builder that receives the current page state. It runs again
+    ///   whenever the scroll progress changes, so keep it inexpensive.
+    func titleContent<NewTitle: View>(
+        @ViewBuilder _ content: @escaping (TitledPageViewContext<ID>) -> NewTitle
+    ) -> TitledPageView<Data, ID, PageContent, NewTitle, FooterContent> {
+        .init(
+            collection: collection, content: self.content, customTitle: content, customFooter: customFooter,
+            alignment: alignment, indicator: indicator, selection: $selection
+        )
+    }
+
+    /// Replaces the default page indicator.
+    ///
+    /// - Parameter content: A view builder that receives the current page state. It runs again
+    ///   whenever the scroll progress changes, so keep it inexpensive.
+    func footerContent<NewFooter: View>(
+        @ViewBuilder _ content: @escaping (TitledPageViewContext<ID>) -> NewFooter
+    ) -> TitledPageView<Data, ID, PageContent, TitleContent, NewFooter> {
+        .init(
+            collection: collection, content: self.content, customTitle: customTitle, customFooter: content,
+            alignment: alignment, indicator: indicator, selection: $selection
+        )
     }
 }

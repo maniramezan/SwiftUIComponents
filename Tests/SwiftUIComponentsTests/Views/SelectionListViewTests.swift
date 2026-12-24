@@ -1,6 +1,12 @@
+import DesignSystem
 import SwiftUI
+import TestCommonsUI
 import Testing
 @testable import Components
+
+#if canImport(AppKit)
+    import AppKit
+#endif
 
 // MARK: - Shared fixture
 
@@ -83,6 +89,66 @@ func filteredPreservesOrder() {
     #expect(result.map(\.id) == ["1", "3"])
 }
 
+// MARK: - Full depth
+
+private let deepNodes: [SelectionNode<String>] = [
+    SelectionNode(
+        id: "food", title: "Food",
+        children: [
+            SelectionNode(
+                id: "citrus", title: "Citrus",
+                children: [leaf("lemon", "Lemon"), leaf("orange", "Orange")]),
+            leaf("bread", "Bread"),
+        ]),
+    leaf("water", "Water"),
+]
+
+@Test("filtered searches every level and prunes to the matching branch")
+func filteredSearchesEveryLevel() {
+    let result = filteredSelectionNodes(deepNodes, query: "lemon")
+    #expect(result.map(\.id) == ["food"])
+    #expect(result.first?.children.map(\.id) == ["citrus"])
+    #expect(result.first?.children.first?.children.map(\.id) == ["lemon"])
+}
+
+@Test("filtered keeps a matching nested parent whole")
+func filteredKeepsNestedParent() {
+    let result = filteredSelectionNodes(deepNodes, query: "citrus")
+    #expect(result.first?.children.first?.children.map(\.id) == ["lemon", "orange"])
+}
+
+@Test("every ancestor of a selected node starts expanded")
+func ancestorsOfSelectionExpand() {
+    #expect(expandedSelectionIDs(revealing: ["orange"], in: deepNodes) == ["food", "citrus"])
+    #expect(expandedSelectionIDs(revealing: ["bread"], in: deepNodes) == ["food"])
+    #expect(expandedSelectionIDs(revealing: ["water"], in: deepNodes).isEmpty)
+}
+
+@Test("a parent summarizes the selected nodes at every depth, in display order")
+func selectedDescendants() throws {
+    let food = try #require(deepNodes.first)
+    #expect(
+        selectedDescendantTitles(of: food, selectedIDs: ["bread", "orange", "lemon"])
+            == ["Lemon", "Orange", "Bread"])
+}
+
+#if canImport(AppKit)
+    @Test("a third-level row is shown and selectable")
+    @MainActor
+    func deepRowsRender() {
+        var identified: Set<String> = []
+        renderForCoverage(
+            SelectionListContentView(nodes: deepNodes, selectedID: "orange", onSelect: { _ in })
+                .rowAccessibilityIdentifier {
+                    identified.insert($0)
+                    return "row.\($0)"
+                },
+            size: CGSize(width: 320, height: 600)
+        )
+        #expect(identified.isSuperset(of: ["food", "citrus", "lemon", "orange"]))
+    }
+#endif
+
 // MARK: - SelectionNode
 
 @Test("isLeaf reflects the presence of children")
@@ -152,18 +218,6 @@ func leafAndParentRowsRender() {
     )
 }
 
-@Test("Searching with no matches renders the empty state")
-@MainActor
-func emptyStateRendersWhenSearchHasNoMatches() {
-    let view = SelectionListContentView(
-        nodes: sampleNodes,
-        selectedID: nil,
-        isSearchable: true,
-        onSelect: { _ in }
-    )
-    renderForCoverage(view, size: CGSize(width: 320, height: 500))
-}
-
 @Test("showsContainerBackground false renders the plain list style")
 @MainActor
 func plainListStyleRenders() {
@@ -212,20 +266,125 @@ func sheetRowIdentifiers() {
     renderForCoverage(identified, size: CGSize(width: 320, height: 500))
 }
 
-@Test("toggleExpansion runs without crashing for a parent node")
-@MainActor
-func toggleExpansionRuns() {
-    let view = SelectionListContentView(
-        nodes: sampleNodes,
-        selectedID: nil,
-        onSelect: { _ in }
-    )
-    view.toggleExpansion("fruit")
-    view.toggleExpansion("fruit")
-}
-
 @Test("expanded chevron rotates toward the bottom in both layout directions")
 func expandedChevronRotationFollowsLayoutDirection() {
     #expect(SelectionRowContent.expandedRotation(for: .leftToRight) == 90)
     #expect(SelectionRowContent.expandedRotation(for: .rightToLeft) == -90)
 }
+
+#if canImport(AppKit)
+    @MainActor
+    @Suite("Selection list interaction", .serialized)
+    struct SelectionListInteractionTests {
+        private func host(isSearchable: Bool = false) -> HostedView<SelectionListContentView<String>> {
+            let hosted = HostedView(
+                SelectionListContentView(
+                    nodes: sampleNodes, selectedID: nil, isSearchable: isSearchable, onSelect: { _ in }),
+                size: CGSize(width: 320, height: 500)
+            )
+            _ = hosted.waitForStableRender()
+            return hosted
+        }
+
+        private func table(in view: NSView) throws -> NSTableView {
+            func find(in view: NSView) -> NSTableView? {
+                view as? NSTableView ?? view.subviews.lazy.compactMap { find(in: $0) }.first
+            }
+            return try #require(find(in: view))
+        }
+
+        @Test("Searching with no matches replaces the rows with the empty state")
+        func emptySearch() throws {
+            let hosted = host(isSearchable: true)
+            defer { hosted.close() }
+            let table = try table(in: hosted.hosting)
+            #expect(table.numberOfRows == sampleNodes.count)
+
+            let field = try #require(editableTextField(in: hosted.hosting))
+            try replaceText("zzz", in: field, window: hosted.window)
+            _ = hosted.waitForStableRender()
+
+            #expect(table.numberOfRows == 0)
+            let labels = accessibilitySnapshots(of: hosted).map(\.label)
+            #expect(labels.contains { $0.contains("zzz") && $0.contains("No Results") })
+        }
+
+        @Test("Activating a parent row reveals its children, and activating it again hides them")
+        func togglesExpansion() throws {
+            let hosted = host()
+            defer { hosted.close() }
+            let table = try table(in: hosted.hosting)
+            let parent = 2
+            let collapsed = table.rect(ofRow: parent)
+            let center = table.convert(CGPoint(x: collapsed.midX, y: collapsed.midY), to: nil)
+
+            try click(at: center, in: hosted.window)
+            _ = hosted.waitForStableRender()
+            // Three children, each at least as tall as a hit target.
+            #expect(table.rect(ofRow: parent).height >= collapsed.height + 3 * DefaultControls().minimumHitTarget)
+            try click(at: center, in: hosted.window)
+            _ = hosted.waitForStableRender()
+            #expect(table.rect(ofRow: parent).height == collapsed.height)
+        }
+    }
+
+    /// Text styles far enough apart that a view's size tells which one it used.
+    private struct ProbeTypography: Typography {
+        private let base = DefaultTypography()
+        let bodySemibold = Font.system(size: 60)
+        let subheadline = Font.system(size: 80)
+        var largeTitle: Font { base.largeTitle }
+        var title: Font { base.title }
+        var title2: Font { base.title2 }
+        var title3: Font { base.title3 }
+        var headline: Font { base.headline }
+        var body: Font { base.body }
+        var callout: Font { base.callout }
+        var footnote: Font { base.footnote }
+        var caption: Font { base.caption }
+        var caption2: Font { base.caption2 }
+        var button: Font { base.button }
+        var control: Font { base.control }
+        var badge: Font { base.badge }
+        var field: Font { base.field }
+    }
+
+    @MainActor
+    @Suite("Selection row styling", .serialized)
+    struct SelectionRowStylingTests {
+        private func row(isSelected: Bool, subtitle: String? = nil) -> some View {
+            SelectionRowContent(
+                title: "Title", subtitle: subtitle, leadingGlyph: nil, isSelected: isSelected, depth: 0,
+                disclosure: nil)
+        }
+
+        private func height(of view: some View) -> CGFloat {
+            NSHostingController(rootView: view.designTheme(DefaultTheme(typography: ProbeTypography())))
+                .sizeThatFits(in: CGSize(width: 400, height: 400)).height
+        }
+
+        @Test("A selected title is semibold and subtitles use the subheadline style")
+        func fonts() {
+            let plain = height(of: row(isSelected: false))
+            #expect(height(of: row(isSelected: true)) > plain + 20)
+            #expect(height(of: row(isSelected: false, subtitle: "Subtitle")) > plain + 60)
+        }
+
+        @Test("Only a selected title takes the primary color", arguments: [true, false])
+        func titleColor(isSelected: Bool) throws {
+            let hosted = HostedView(
+                row(isSelected: isSelected)
+                    .background(Color.black)
+                    .designTheme(DefaultTheme(colors: ProbeColors())),
+                size: CGSize(width: 300, height: 44), scale: 1
+            )
+            defer { hosted.close() }
+            _ = hosted.waitForStableRender()
+            let png = try #require(hosted.renderPNG())
+            let bitmap = try #require(NSBitmapImageRep(data: png))
+            // The checkmark is in the trailing half.
+            let red = try bitmap.pixelCount(columns: 0..<150) { red, green, _ in red > 0.6 && green < 0.3 }
+            #expect((red > 0) == isSelected)
+        }
+    }
+#endif

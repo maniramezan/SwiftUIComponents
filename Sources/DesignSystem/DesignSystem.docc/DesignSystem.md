@@ -1,12 +1,16 @@
 # ``DesignSystem``
 
-A platform-agnostic design token layer providing spacing, radius, stroke, motion, color, and typography primitives.
+A platform-agnostic design token layer providing spacing, radius, stroke, control, motion, color, and typography primitives.
 
 ## Overview
 
 `DesignSystem` defines protocols and default implementations for every visual token a UI component might need. Inject a custom ``Theme`` via the SwiftUI environment to rebrand the entire component library without changing component source code.
 
 ## Topics
+
+### Essentials
+
+- <doc:ThemingAndControlSizing>
 
 ### Theme
 
@@ -20,10 +24,8 @@ A platform-agnostic design token layer providing spacing, radius, stroke, motion
 
 ### Typography
 
-Custom ``Typography`` conformers supply the native `controlUIFont` on UIKit or `controlNSFont`
-on AppKit in addition to SwiftUI fonts. These requirements dispatch through the theme protocol.
-``DefaultTypography`` uses its configured family for native picker triggers as well as SwiftUI text.
-
+Custom ``Typography`` conformers supply SwiftUI fonts only. Pickers draw their labels in
+``Typography/control``, and ``DefaultTypography`` applies its configured family to every slot.
 
 - ``Typography``
 - ``DefaultTypography``
@@ -41,12 +43,25 @@ to ``DefaultTheme`` to override these weights independently of spacing.
 - ``Stroke``
 - ``DefaultStroke``
 
+### Controls
+
+``Theme/controls`` sizes interactive components. ``Controls/metrics(for:)`` gives the height and
+content insets for a SwiftUI `ControlSize`, so `controlSize(_:)` resizes themed controls the way it
+resizes system ones. ``Controls/minimumHitTarget`` is separate from the visual height, and
+``Controls/opacity(isEnabled:isPressed:)`` resolves the opacity for the current state.
+
+- ``Controls``
+- ``DefaultControls``
+- ``ControlMetrics``
+
 ### Motion
 
-- ``Motion/orbitalRevolutionDuration``
+Use ``Motion/animation(reducingMotion:)`` for simple state changes and
+``Motion/selectionAnimation(reducingMotion:)`` for content that travels between resting positions.
+Both substitute ``Motion/reducedMotionAnimation`` under Reduce Motion.
+
 - ``Motion``
 - ``DefaultMotion``
-- ``MotionSpring``
 
 ### State
 

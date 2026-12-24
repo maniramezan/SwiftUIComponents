@@ -3,7 +3,7 @@ import Foundation
 /// Typed access to localized strings stored in the package string catalog.
 @usableFromInline
 enum Strings {
-    enum FloatingAction {
+    enum Disclosure {
         static let expanded = LocalizedStringResource(
             "Expanded",
             bundle: .atURL(Bundle.module.bundleURL),
@@ -57,6 +57,15 @@ enum Strings {
             "Clear search",
             bundle: .atURL(Bundle.module.bundleURL),
             comment: "Accessibility label for the button that clears the current text in a search field."
+        )
+    }
+
+    enum SegmentedPicker {
+        static let dotBadge = LocalizedStringResource(
+            "New",
+            bundle: .atURL(Bundle.module.bundleURL),
+            comment:
+                "Accessibility value of a segment in a segmented control that shows a dot badge, meaning the segment has new content."
         )
     }
 
@@ -187,6 +196,12 @@ enum Strings {
     }
 
     enum MenuPicker {
+        static let options = LocalizedStringResource(
+            "Options",
+            bundle: .atURL(Bundle.module.bundleURL),
+            comment: "Accessibility label of the menu picker's list of selectable values."
+        )
+
         static func selectedOption(_ title: String) -> LocalizedStringResource {
             LocalizedStringResource(
                 "Selected option: \(title)",

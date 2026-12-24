@@ -26,10 +26,21 @@ struct ToolbarButtonTests {
             NavigationStack {
                 Text("Content")
                     .toolbar {
-                        ConfirmToolbarButton(accessibilityLabel: "Save", isDisabled: true) {}
+                        ConfirmToolbarButton(accessibilityLabel: "Save") {}
+                            .disabled(true)
                     }
             }
         )
+    }
+
+    @Test("disabled(_:) configures a copy and leaves the original enabled")
+    func disabledModifier() {
+        let button = ConfirmToolbarButton(accessibilityLabel: "Save") {}
+
+        #expect(!button.isDisabled)
+        #expect(button.disabled(true).isDisabled)
+        #expect(!button.disabled(true).disabled(false).isDisabled)
+        #expect(button.disabled(true).accessibilityIdentifier("sheet.save").isDisabled)
     }
 
     @Test("renders a confirm button with a custom system image")

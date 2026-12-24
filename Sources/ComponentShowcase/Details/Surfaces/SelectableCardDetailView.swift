@@ -33,7 +33,6 @@ struct SelectableCardDetailView: View {
                         .designSelectableCardSurface(isSelected: selectedID == id, cornerRadius: radius)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityAddTraits(selectedID == id ? .isSelected : [])
                 }
             }
         }

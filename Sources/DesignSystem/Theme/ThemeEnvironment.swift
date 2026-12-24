@@ -1,15 +1,11 @@
 import SwiftUI
 
-private struct ThemeKey: EnvironmentKey {
-    static let defaultValue: any Theme = DefaultTheme()
-}
+/// Stored once: `@Entry` evaluates its default expression on every read, and a theme allocates.
+private let defaultTheme: any Theme = DefaultTheme()
 
-public extension EnvironmentValues {
+extension EnvironmentValues {
     /// Design theme used by shared components.
-    var designTheme: any Theme {
-        get { self[ThemeKey.self] }
-        set { self[ThemeKey.self] = newValue }
-    }
+    @Entry public var designTheme: any Theme = defaultTheme
 }
 
 public extension View {

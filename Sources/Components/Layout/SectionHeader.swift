@@ -54,10 +54,17 @@ public struct SectionHeader: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             if let actionLabel, let onAction {
-                Button(actionLabel, action: onAction)
-                    .font(theme.typography.subheadline)
-                    .foregroundStyle(theme.colors.primary)
-                    .frame(minHeight: theme.motion.minimumHitTarget)
+                Button(action: onAction) {
+                    Text(actionLabel)
+                        .frame(
+                            minWidth: theme.controls.minimumHitTarget, minHeight: theme.controls.minimumHitTarget,
+                            alignment: .trailing
+                        )
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .font(theme.typography.subheadline)
+                .foregroundStyle(theme.colors.primary)
             }
         }
         .padding(.horizontal, theme.spacing.twoUnits)

@@ -7,7 +7,7 @@ import SwiftUI
 /// Useful inside a chat bubble while an assistant is composing a response, or
 /// anywhere a low-key "working on it" affordance is needed. The dots use
 /// `theme.colors.textSecondary` at full opacity for the active dot and
-/// `theme.motion.disabledOpacity` for the others, animated with
+/// `theme.controls.disabledOpacity` for the others, animated with
 /// `theme.motion.standardAnimation`. When the system **Reduce Motion**
 /// preference is enabled, the cycling animation is suppressed and all three
 /// dots hold at full opacity.
@@ -58,7 +58,7 @@ public struct TypingDotsView: View {
     /// indicator is legible without continuous movement.
     private func opacity(for index: Int) -> Double {
         if reduceMotion { return 1.0 }
-        return animationPhase == index ? 1.0 : theme.motion.disabledOpacity
+        return animationPhase == index ? 1.0 : theme.controls.disabledOpacity
     }
 }
 

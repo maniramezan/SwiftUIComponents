@@ -1,8 +1,6 @@
 import DesignSystem
 import SwiftUI
 
-private typealias QuestionnaireCustomInput = (QuestionnaireQuestion, Binding<QuestionnaireAnswer?>) -> AnyView
-
 /// A paged, one-question-at-a-time questionnaire with a progress bar and Back, Next, and
 /// Skip controls.
 ///
@@ -41,52 +39,30 @@ private typealias QuestionnaireCustomInput = (QuestionnaireQuestion, Binding<Que
 /// )
 /// ```
 ///
+/// `CustomInput` is the view the `customInput` builder returns; it is `EmptyView` for a
+/// questionnaire without one. The current question is remembered by its identifier, so
+/// inserting or reordering questions keeps the person on the same one, and each question
+/// starts scrolled to the top.
+///
 /// Questions with a repeated identifier, choice questions without options, number/date
 /// questions with non-finite bounds, and custom questions without a builder are dropped
 /// with a logged fault. The view owns its
 /// scroll view, so place it in a fixed-height slot such as a navigation destination rather
 /// than inside another vertical `ScrollView`. The progress label, buttons, and "Optional"
 /// caption are localized by the package; question text is rendered verbatim.
-public struct QuestionnaireView: View {
+public struct QuestionnaireView<CustomInput: View>: View {
     private let questions: [QuestionnaireQuestion]
     @Binding private var answers: [QuestionnaireQuestion.ID: QuestionnaireAnswer]
     private let submitTitle: String?
     private let onSubmit: ([QuestionnaireQuestion.ID: QuestionnaireAnswer]) -> Void
     private let onSkip: (() -> Void)?
-    private let customInput: QuestionnaireCustomInput?
+    private let customInput: ((QuestionnaireQuestion, Binding<QuestionnaireAnswer?>) -> CustomInput)?
 
-    @State private var currentIndex = 0
+    @State private var currentID: QuestionnaireQuestion.ID?
+    @State private var lastIndex = 0
     @State private var movesForward = true
     @Environment(\.designTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    /// Creates a questionnaire.
-    ///
-    /// - Parameters:
-    ///   - questions: The questions in display order. Invalid entries are dropped with a
-    ///     logged fault.
-    ///   - answers: Two-way binding to the answers keyed by question identifier. Seed it to
-    ///     prefill answers. On submit it is replaced with the normalized answers.
-    ///   - submitTitle: Title of the button on the last page. When `nil` (the default), the
-    ///     package's localized "Done" is used.
-    ///   - onSubmit: Called from the last page with the normalized answers. Unanswered
-    ///     optional questions have no entry.
-    ///   - onSkip: When non-`nil`, a Skip button is shown on every page and calls this to
-    ///     abandon the remaining questions. Defaults to `nil`.
-    public init(
-        questions: [QuestionnaireQuestion],
-        answers: Binding<[QuestionnaireQuestion.ID: QuestionnaireAnswer]>,
-        submitTitle: String? = nil,
-        onSubmit: @escaping ([QuestionnaireQuestion.ID: QuestionnaireAnswer]) -> Void,
-        onSkip: (() -> Void)? = nil
-    ) {
-        self.questions = QuestionnaireFlow.validQuestions(questions)
-        self._answers = answers
-        self.submitTitle = submitTitle
-        self.onSubmit = onSubmit
-        self.onSkip = onSkip
-        self.customInput = nil
-    }
 
     /// Creates a questionnaire that can include caller-supplied input views.
     ///
@@ -99,7 +75,7 @@ public struct QuestionnaireView: View {
     ///     The caller owns custom validation, labels, and accessibility. Built-in kinds use their normal inputs.
     ///   - onSubmit: Called with normalized answers once all required questions are answered.
     ///   - onSkip: Optional action that shows a Skip button on every page.
-    public init<CustomInput: View>(
+    public init(
         questions: [QuestionnaireQuestion],
         answers: Binding<[QuestionnaireQuestion.ID: QuestionnaireAnswer]>,
         submitTitle: String? = nil,
@@ -110,14 +86,14 @@ public struct QuestionnaireView: View {
         self.questions = QuestionnaireFlow.validQuestions(questions, supportsCustomInput: true)
         self._answers = answers
         self.submitTitle = submitTitle
-        self.customInput = { AnyView(customInput($0, $1)) }
+        self.customInput = customInput
         self.onSubmit = onSubmit
         self.onSkip = onSkip
     }
 
     /// The progress header, the current question page, and the navigation controls.
     public var body: some View {
-        let index = QuestionnaireFlow.clampedIndex(currentIndex, count: questions.count)
+        let index = QuestionnaireFlow.pageIndex(of: currentID, lastIndex: lastIndex, in: questions)
         let question = questions.indices.contains(index) ? questions[index] : nil
         let canAdvance =
             question.map {
@@ -130,19 +106,25 @@ public struct QuestionnaireView: View {
                     .padding(.horizontal, theme.spacing.twoUnits)
             }
 
-            ScrollView {
+            // Each question owns its scroll view, so a new page starts at the top.
+            ZStack {
                 if let question {
-                    QuestionnairePage(
-                        question: question,
-                        answer: answerBinding(for: question),
-                        customInput: customInput
-                    )
+                    ScrollView {
+                        QuestionnairePage(
+                            question: question,
+                            answer: answerBinding(for: question),
+                            customInput: customInput
+                        )
+                        .padding(.horizontal, theme.spacing.twoUnits)
+                    }
+                    .scrollDismissesKeyboard(.interactively)
                     .id(question.id)
                     .transition(pageTransition)
-                    .padding(.horizontal, theme.spacing.twoUnits)
                 }
             }
-            .scrollDismissesKeyboard(.interactively)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // A page slides in from beyond the edge, which may not be the edge of the screen.
+            .clipped()
 
             QuestionnaireControls(
                 canGoBack: QuestionnaireFlow.previousIndex(before: index) != nil,
@@ -158,6 +140,16 @@ public struct QuestionnaireView: View {
         }
         .padding(.vertical, theme.spacing.twoUnits)
         .animation(theme.motion.animation(reducingMotion: reduceMotion), value: index)
+        // Anchors to the question shown, and re-anchors if it is moved or removed.
+        .onChange(of: questions.map(\.id), initial: true) { _, _ in
+            show(QuestionnaireFlow.pageIndex(of: currentID, lastIndex: lastIndex, in: questions))
+        }
+    }
+
+    private func show(_ index: Int) {
+        guard questions.indices.contains(index) else { return }
+        lastIndex = index
+        currentID = questions[index].id
     }
 
     private var pageTransition: AnyTransition {
@@ -178,7 +170,7 @@ public struct QuestionnaireView: View {
     private func goBack(from index: Int) {
         guard let previous = QuestionnaireFlow.previousIndex(before: index) else { return }
         movesForward = false
-        currentIndex = previous
+        show(previous)
     }
 
     private func advance(from index: Int) {
@@ -193,19 +185,49 @@ public struct QuestionnaireView: View {
         }
         if let next = QuestionnaireFlow.nextIndex(after: index, count: questions.count) {
             movesForward = true
-            currentIndex = next
+            show(next)
             return
         }
         if let unanswered = QuestionnaireFlow.firstUnansweredRequiredIndex(
             answers: answers, questions: questions, now: Date()
         ) {
             movesForward = false
-            currentIndex = unanswered
+            show(unanswered)
             return
         }
         let submitted = QuestionnaireFlow.submission(answers: answers, questions: questions, now: Date())
         answers = submitted
         onSubmit(submitted)
+    }
+}
+
+public extension QuestionnaireView where CustomInput == EmptyView {
+    /// Creates a questionnaire with the built-in inputs.
+    ///
+    /// - Parameters:
+    ///   - questions: The questions in display order. Invalid entries are dropped with a
+    ///     logged fault.
+    ///   - answers: Two-way binding to the answers keyed by question identifier. Seed it to
+    ///     prefill answers. On submit it is replaced with the normalized answers.
+    ///   - submitTitle: Title of the button on the last page. When `nil` (the default), the
+    ///     package's localized "Done" is used.
+    ///   - onSubmit: Called from the last page with the normalized answers. Unanswered
+    ///     optional questions have no entry.
+    ///   - onSkip: When non-`nil`, a Skip button is shown on every page and calls this to
+    ///     abandon the remaining questions. Defaults to `nil`.
+    init(
+        questions: [QuestionnaireQuestion],
+        answers: Binding<[QuestionnaireQuestion.ID: QuestionnaireAnswer]>,
+        submitTitle: String? = nil,
+        onSubmit: @escaping ([QuestionnaireQuestion.ID: QuestionnaireAnswer]) -> Void,
+        onSkip: (() -> Void)? = nil
+    ) {
+        self.questions = QuestionnaireFlow.validQuestions(questions)
+        self._answers = answers
+        self.submitTitle = submitTitle
+        self.onSubmit = onSubmit
+        self.onSkip = onSkip
+        self.customInput = nil
     }
 }
 
@@ -227,10 +249,10 @@ private struct QuestionnaireProgressHeader: View {
 // MARK: - Page
 
 /// The prompt, detail, optional caption, and input for one question.
-private struct QuestionnairePage: View {
+private struct QuestionnairePage<CustomInput: View>: View {
     let question: QuestionnaireQuestion
     @Binding var answer: QuestionnaireAnswer?
-    let customInput: QuestionnaireCustomInput?
+    let customInput: ((QuestionnaireQuestion, Binding<QuestionnaireAnswer?>) -> CustomInput)?
 
     @Environment(\.designTheme) private var theme
     @AccessibilityFocusState private var promptIsFocused: Bool
@@ -264,10 +286,10 @@ private struct QuestionnairePage: View {
 }
 
 /// Routes a question to the input for its kind.
-private struct QuestionnaireInput: View {
+private struct QuestionnaireInput<CustomInput: View>: View {
     let question: QuestionnaireQuestion
     @Binding var answer: QuestionnaireAnswer?
-    let customInput: QuestionnaireCustomInput?
+    let customInput: ((QuestionnaireQuestion, Binding<QuestionnaireAnswer?>) -> CustomInput)?
 
     var body: some View {
         switch question.kind {
@@ -429,7 +451,7 @@ private struct QuestionnaireNumberInput: View {
                 }
             }
             .padding(.horizontal, theme.spacing.oneAndHalfUnits)
-            .frame(minHeight: theme.motion.minimumHitTarget)
+            .frame(minHeight: theme.controls.minimumHitTarget)
             .designInputSurface()
             .accessibilityElement(children: .combine)
             .accessibilityValue(Text(verbatim: [text, unitLabel ?? ""].joined(separator: " ")))
@@ -558,7 +580,7 @@ private struct QuestionnaireControls: View {
         VStack(spacing: theme.spacing.oneUnit) {
             HStack(spacing: theme.spacing.oneAndHalfUnits) {
                 if canGoBack {
-                    ThemeButton(String(localized: Strings.Questionnaire.back), role: .secondary, action: onBack)
+                    ThemeButton(String(localized: Strings.Questionnaire.back), variant: .secondary, action: onBack)
                 }
                 ThemeButton(
                     isLastPage ? submitTitle : String(localized: Strings.Questionnaire.next),
@@ -567,7 +589,7 @@ private struct QuestionnaireControls: View {
                 .disabled(!canAdvance)
             }
             if showsSkip {
-                ThemeButton(String(localized: Strings.Questionnaire.skip), role: .tertiary, action: onSkip)
+                ThemeButton(String(localized: Strings.Questionnaire.skip), variant: .tertiary, action: onSkip)
             }
         }
     }

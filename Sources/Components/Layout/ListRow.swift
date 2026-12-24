@@ -31,6 +31,9 @@ public struct ListRow<Accessory: View>: View {
     private let systemImage: String?
     private let iconTint: Color?
     private let accessory: Accessory
+    /// Text styling for package rows that differ from the standard row. `nil` values use the
+    /// tokens documented on ``ListRowTextStyle``.
+    private let textStyle: ListRowTextStyle
     @Environment(\.designTheme) private var theme
 
     /// Creates a row with a trailing accessory.
@@ -50,10 +53,25 @@ public struct ListRow<Accessory: View>: View {
         iconTint: Color? = nil,
         @ViewBuilder accessory: () -> Accessory
     ) {
+        self.init(
+            title, subtitle: subtitle, systemImage: systemImage, iconTint: iconTint, textStyle: ListRowTextStyle(),
+            accessory: accessory)
+    }
+
+    /// Creates a row whose title and subtitle can depart from the standard styling.
+    init(
+        _ title: String,
+        subtitle: String? = nil,
+        systemImage: String? = nil,
+        iconTint: Color? = nil,
+        textStyle: ListRowTextStyle,
+        @ViewBuilder accessory: () -> Accessory
+    ) {
         self.title = title
         self.subtitle = subtitle
         self.systemImage = systemImage
         self.iconTint = iconTint
+        self.textStyle = textStyle
         self.accessory = accessory()
     }
 
@@ -63,13 +81,13 @@ public struct ListRow<Accessory: View>: View {
             if let systemImage {
                 ListRowIcon(systemImage: systemImage, tint: iconTint ?? theme.colors.primary)
             }
-            ListRowText(title: title, subtitle: subtitle)
+            ListRowText(title: title, subtitle: subtitle, style: textStyle)
             Spacer(minLength: theme.spacing.oneUnit)
             accessory
                 .font(theme.typography.subheadline)
                 .foregroundStyle(theme.colors.textSecondary)
         }
-        .frame(minHeight: theme.motion.minimumHitTarget)
+        .frame(minHeight: theme.controls.minimumHitTarget)
         .contentShape(Rectangle())
     }
 }
@@ -91,6 +109,16 @@ public extension ListRow where Accessory == EmptyView {
 }
 
 // MARK: - Subviews
+
+/// Overrides for the text of a ``ListRow``.
+struct ListRowTextStyle {
+    /// Title font. `nil` uses `theme.typography.body`.
+    var titleFont: Font?
+    /// Title color. `nil` uses `theme.colors.textPrimary`.
+    var titleColor: Color?
+    /// Subtitle font. `nil` uses `theme.typography.footnote`.
+    var subtitleFont: Font?
+}
 
 /// The fixed-width leading symbol of a ``ListRow``, so titles align down a list
 /// whether or not neighbouring symbols differ in width.
@@ -114,17 +142,18 @@ private struct ListRowIcon: View {
 private struct ListRowText: View {
     let title: String
     let subtitle: String?
+    let style: ListRowTextStyle
 
     @Environment(\.designTheme) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.halfUnit) {
             Text(title)
-                .font(theme.typography.body)
-                .foregroundStyle(theme.colors.textPrimary)
+                .font(style.titleFont ?? theme.typography.body)
+                .foregroundStyle(style.titleColor ?? theme.colors.textPrimary)
             if let subtitle, !subtitle.isEmpty {
                 Text(subtitle)
-                    .font(theme.typography.footnote)
+                    .font(style.subtitleFont ?? theme.typography.footnote)
                     .foregroundStyle(theme.colors.textSecondary)
             }
         }

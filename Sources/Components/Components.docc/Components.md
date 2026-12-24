@@ -6,9 +6,15 @@ Themeable, cross-platform SwiftUI views and modifiers built on top of `DesignSys
 
 `Components` provides production-ready UI building blocks — buttons, inputs, list rows, avatars, progress, cards, layout containers, paging, carousels, feedback states, and chat UI — that automatically adapt to whatever `Theme` is injected through the environment.
 
+### Theming and control size
+
+Apply `designTheme(_:)` from `DesignSystem` near the root to restyle every component. Themed
+buttons, pills and ``SegmentedPicker`` also follow `controlSize(_:)`. The *Theming and control
+sizing* article in the `DesignSystem` documentation lists the tokens and default dimensions.
+
 ### Indexed carousel content
 
-Use the `indexedContent` initializer of ``CarouselRow`` when a view needs both the item and its zero-based offset in the collection. The offset follows the collection order across rows. Keep item identity independent of that offset when items can move.
+Use the `indexedContent` initializer of ``CarouselRow`` or ``CarouselShelf`` when a view needs both the item and its zero-based offset in the collection. It takes an explicit `id` key path. The offset follows the collection order across rows. Keep item identity independent of that offset when items can move.
 
 ### Interactive Showcase
 
@@ -52,7 +58,7 @@ See <doc:QuestionnaireGuide> for composition guidance and additional survey form
 ### Buttons
 
 - ``ThemeButton``
-- ``ThemeButtonRole``
+- ``ThemeButtonVariant``
 - ``ThemeButtonStyle``
 - ``CompactActionButton``
 - ``FloatingActionButton``
@@ -61,9 +67,10 @@ See <doc:QuestionnaireGuide> for composition guidance and additional survey form
 
 ### Controls
 
+Filter a numeric field with `numericInput(text:allowsDecimal:allowsNegative:)`; see <doc:Modifiers>.
+
 - ``SearchBar``
 - ``TextInputField``
-- ``NumericInput``
 - ``ThemeToggleStyle``
 - ``QuestionnaireView``
 - ``QuestionnaireQuestion``
@@ -75,15 +82,32 @@ See <doc:QuestionnaireGuide> for composition guidance and additional survey form
 
 ### Selection
 
+``SegmentedPicker`` takes its segments as views tagged with the value they select, like SwiftUI's
+`Picker`, and reads its style, sizing and overflow behavior from the environment; see
+<doc:Modifiers>. Its height follows `controlSize(_:)`. Conform to ``ThemeSegmentedPickerStyle`` to
+draw the control, the selection indicator and the segment labels yourself while the picker keeps
+layout, scrolling, selection and accessibility.
+
+- ``SegmentedPicker``
+- ``SegmentedPickerSizing``
+- ``SegmentedPickerOverflow``
+- ``SegmentBadge``
+- ``ThemeSegmentedPickerStyle``
+- ``AutomaticSegmentedPickerStyle``
+- ``ProminentSegmentedPickerStyle``
+- ``SegmentedPickerStyleConfiguration``
+- ``SegmentedPickerSegmentConfiguration``
+
+``SelectionListView`` renders a ``SelectionNode`` tree of any depth: parents expand inline,
+search filters every level, and a parent summarizes the selected rows below it.
+
 - ``MenuPicker``
-- ``MenuPickerItem``
 - ``MenuPicker/PresentationStyle``
 - ``MenuPicker/PresentationStyle/wheel``
 - ``SelectionListView``
 - ``SelectionListContentView``
 - ``SelectionNode``
 - ``PillChip``
-- ``PillMetrics``
 - ``ActionPill``
 
 ### Indicators
@@ -95,11 +119,12 @@ See <doc:QuestionnaireGuide> for composition guidance and additional survey form
 ### Typography
 
 - ``TextRole``
-- ``TypeStyle``
 - ``TypographySlot``
-- ``DesignText``
 
 ### Surfaces
+
+Card, capsule, input, selectable, notice, and adaptive glass surfaces are `View` modifiers; see
+<doc:Modifiers>.
 
 ``OrbitingSphere`` takes only identifiable models and center/satellite content builders.
 Use `sphereOrbitStyle(_:)` for projection, `sphereOrbitPaused(_:)` to pause continuous motion,
@@ -126,13 +151,7 @@ Disappearing pauses elapsed time; reappearing resumes accumulated motion while t
 - ``SphereOrbitTilt``
 - ``SphereOrbitConfiguration``
 - ``SphereOrbitMotion``
-
-- ``CardSurface``
-- ``CapsuleSurface``
-- ``InputSurface``
-- ``AdaptiveSurface``
 - ``AdaptiveSurfaceShape``
-- ``SelectableCardSurface``
 - ``FlipCard``
 - ``DisclosureCard``
 - ``FlipAxis``
@@ -148,6 +167,10 @@ Disappearing pauses elapsed time; reappearing resumes accumulated motion while t
 
 ### Navigation
 
+Both are toolbar content. Disable the confirm button with ``ConfirmToolbarButton/disabled(_:)``,
+and attach automation identifiers and VoiceOver hints with the `accessibilityIdentifier(_:)` and
+`accessibilityHint(_:)` methods of either button.
+
 - ``DismissToolbarButton``
 - ``ConfirmToolbarButton``
 
@@ -161,6 +184,9 @@ so Observation can track title changes even when the pager is constructed once. 
 page content on first selection and keep visited pages mounted while their IDs remain in the collection,
 preserving page-local state. Inactive pages are hidden from interaction and accessibility.
 
+``TitledPageView/titleAlignment(_:)`` and ``TitledPageView/indicatorStyle(_:)`` adjust the default title
+strip and indicator; ``TitledPageView/titleContent(_:)`` and ``TitledPageView/footerContent(_:)`` replace
+them. A swipe updates only the title and footer, never the page content.
 
 - ``TitledPageView``
 - ``TitledPageTitleAlignment``
@@ -169,9 +195,6 @@ preserving page-local state. Inactive pages are hidden from interaction and acce
 - ``PaginationPeekDirection``
 - ``PaginationStyle``
 - ``TitledPageSwipeHintConfig``
-- ``SegmentedPicker``
-- ``SegmentSizing``
-- ``SegmentDensity``
 
 ### Collections
 
@@ -197,7 +220,6 @@ keeps view initialization cheap; pending preparation displays the current source
 - ``LoadMoreFooter``
 - ``ErrorBanner``
 - ``ErrorSection``
-- ``NoticeCard``
 - ``ToastView``
 - ``ToastRole``
 - ``ToastAction``
@@ -215,7 +237,6 @@ keeps view initialization cheap; pending preparation displays the current source
 - ``AssistantConversationList``
 - ``AssistantQuickActionChipRow``
 - ``AssistantQuickActionState``
-- ``AssistantQuickActionChipForegroundRole``
 - ``AssistantContextCard``
 - ``AssistantDisclaimerFooter``
 - ``AssistantStatusBanner``
@@ -226,9 +247,10 @@ keeps view initialization cheap; pending preparation displays the current source
 
 ### Media
 
-``CachedAsyncImage`` identifies requests by URL and the reference identity of the injected
-`DesignSystem.ImageCacheStore`. The store owns caching policy; the view retains only its current
-decoded result. Changing the URL or store cancels the previous request and replaces stale content
+``CachedAsyncImage`` identifies requests by URL and the reference identity of the
+`DesignSystem.ImageCacheStore` injected with `.imageCache(_:)`. The store owns caching policy; the
+view decodes off the main actor and retains only its current decoded result. A URL without a store
+logs a fault and keeps the placeholder. Changing the URL or store cancels the previous request and replaces stale content
 with the placeholder. Cache stores must be actors or concurrency-safe reference types.
 
 

@@ -1,3 +1,4 @@
+import DesignSystem
 import Foundation
 import SwiftUI
 import TestCommonsUI
@@ -514,4 +515,133 @@ private struct QuestionnaireNumericTestView: View {
         QuestionnaireView(questions: [question], answers: $model.answers, onSubmit: { _ in })
             .environment(\.locale, model.locale)
     }
+}
+
+@MainActor
+@Suite("Questionnaire paging", .serialized)
+struct QuestionnairePagingTests {
+    private static func question(_ id: String) -> QuestionnaireQuestion {
+        QuestionnaireQuestion(id: id, prompt: "Prompt \(id)", kind: .custom)
+    }
+
+    @Test("the current page follows the question identifier, falling back to the last position")
+    func pageIndex() {
+        let questions = ["a", "b", "c"].map(Self.question)
+        #expect(QuestionnaireFlow.pageIndex(of: "c", lastIndex: 0, in: questions) == 2)
+        #expect(QuestionnaireFlow.pageIndex(of: "gone", lastIndex: 1, in: questions) == 1)
+        #expect(QuestionnaireFlow.pageIndex(of: nil, lastIndex: 9, in: questions) == 2)
+        #expect(QuestionnaireFlow.pageIndex(of: "a", lastIndex: 0, in: []) == 0)
+    }
+
+    #if canImport(AppKit)
+        @MainActor
+        @Observable
+        final class Model {
+            var questions: [QuestionnaireQuestion]
+            var shown: [String] = []
+
+            init(ids: [String]) {
+                questions = ids.map(QuestionnairePagingTests.question)
+            }
+        }
+
+        private struct Host: View {
+            let model: Model
+
+            var body: some View {
+                QuestionnaireView(
+                    questions: model.questions,
+                    answers: .constant([:]),
+                    customInput: { question, _ in
+                        Text(question.id)
+                            .frame(height: 900, alignment: .top)
+                            .onAppear { model.shown.append(question.id) }
+                    },
+                    onSubmit: { _ in }
+                )
+            }
+        }
+
+        private static let size = CGSize(width: 400, height: 500)
+        /// The Next button on the first page spans the width along the bottom.
+        private static let nextButton = CGPoint(x: 200, y: 38)
+
+        private func host(_ model: Model) -> HostedView<Host> {
+            let host = HostedView(Host(model: model), size: Self.size)
+            _ = host.waitForStableRender(minimumFrames: 3, requiredStableFrames: 2)
+            return host
+        }
+
+        private func scrollView(in view: NSView) -> NSScrollView? {
+            if let scrollView = view as? NSScrollView { return scrollView }
+            return view.subviews.lazy.compactMap { scrollView(in: $0) }.first
+        }
+
+        @Test("inserting a question keeps the person on the one they were answering")
+        func keepsQuestionAcrossInsertion() throws {
+            let model = Model(ids: ["a", "b"])
+            let host = host(model)
+            defer { host.close() }
+            try click(at: Self.nextButton, in: host.window)
+            _ = host.waitForStableRender(minimumFrames: 3, requiredStableFrames: 2)
+            #expect(model.shown.last == "b")
+
+            model.questions.insert(Self.question("z"), at: 0)
+            _ = host.waitForStableRender(minimumFrames: 3, requiredStableFrames: 2)
+            #expect(model.shown.last == "b")
+        }
+
+        @Test("each question starts scrolled to the top")
+        func resetsScroll() throws {
+            let model = Model(ids: ["a", "b"])
+            let host = host(model)
+            defer { host.close() }
+            let first = try #require(scrollView(in: host.hosting))
+            let top = first.contentView.bounds.origin.y
+            first.contentView.scroll(to: NSPoint(x: 0, y: top + 300))
+            first.reflectScrolledClipView(first.contentView)
+            #expect(first.contentView.bounds.origin.y == top + 300)
+
+            try click(at: Self.nextButton, in: host.window)
+            _ = host.waitForStableRender(timeout: .seconds(3), minimumFrames: 30, requiredStableFrames: 10)
+            #expect(model.shown.last == "b")
+            let second = try #require(scrollView(in: host.hosting))
+            #expect(second.contentView.bounds.origin.y == top)
+        }
+
+        @Test("a page sliding in stays inside the questionnaire")
+        func transitionIsClipped() throws {
+            let margin: CGFloat = 100
+            // Both are slow so the frame is captured mid-change with Reduce Motion on or off.
+            let slow = Animation.linear(duration: 2)
+            let theme = DefaultTheme(motion: DefaultMotion(standardAnimation: slow, reducedMotionAnimation: slow))
+            let host = HostedView(
+                QuestionnaireView(
+                    questions: ["a", "b"].map(Self.question),
+                    answers: .constant([:]),
+                    customInput: { _, _ in Color(.sRGB, red: 1, green: 0, blue: 0).frame(height: 300) },
+                    onSubmit: { _ in }
+                )
+                .frame(width: Self.size.width)
+                .padding(.horizontal, margin)
+                .background(Color.black)
+                .designTheme(theme),
+                size: CGSize(width: Self.size.width + 2 * margin, height: Self.size.height), scale: 1
+            )
+            defer { host.close() }
+            _ = host.waitForStableRender()
+            try click(at: CGPoint(x: margin + Self.nextButton.x, y: Self.nextButton.y), in: host.window)
+            RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+            let png = try #require(host.renderPNG())
+            let sliding = try #require(NSBitmapImageRep(data: png))
+
+            let isRed = { (red: CGFloat, green: CGFloat, blue: CGFloat) in red > 0.05 && green < red / 2 }
+            let outside = Int(margin + Self.size.width)..<sliding.pixelsWide
+            #expect(try sliding.pixelCount(columns: outside, where: isRed) == 0)
+
+            // The page was still on its way when the frame was captured.
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+            #expect(host.rendersDifferently(from: png))
+        }
+    #endif
 }

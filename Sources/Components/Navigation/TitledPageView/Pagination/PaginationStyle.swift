@@ -98,16 +98,9 @@ public struct PaginationStyle: Sendable {
 
 // MARK: - Environment
 
-private struct PaginationStyleKey: EnvironmentKey {
-    static let defaultValue: PaginationStyle = .default
-}
-
-public extension EnvironmentValues {
+extension EnvironmentValues {
     /// Active styling overrides for ``TitledPageView`` instances in this subtree.
-    var designPaginationStyle: PaginationStyle {
-        get { self[PaginationStyleKey.self] }
-        set { self[PaginationStyleKey.self] = newValue }
-    }
+    @Entry public var designPaginationStyle = PaginationStyle.default
 }
 
 public extension View {

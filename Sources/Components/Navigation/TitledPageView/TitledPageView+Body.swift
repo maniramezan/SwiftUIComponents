@@ -1,60 +1,29 @@
 import DesignSystem
 import SwiftUI
 
-// MARK: - Body helpers
-
-extension TitledPageView {
-
-    /// The main paged layout: title header → scroll view → indicator/footer.
-    ///
-    /// Delegates to ``TitledPageViewPagedContent``, a dedicated `View` type
-    /// (rather than an inline `@ViewBuilder` property), so SwiftUI can track
-    /// and diff this subtree independently of the rest of `TitledPageView`.
-    var pagedBody: some View {
-        TitledPageViewPagedContent(
-            collection: collection,
-            titleAlignment: titleAlignment,
-            indicatorStyle: indicatorStyle,
-            customTitle: customTitle,
-            customFooter: customFooter,
-            content: content,
-            selection: $selection,
-            scrollOffsetX: $scrollOffsetX,
-            viewportWidth: $viewportWidth,
-            swipeHintOffset: $swipeHintOffset,
-            isSwipeHintPlaying: $isSwipeHintPlaying
-        )
-    }
-}
-
 // MARK: - Paged content
 
-/// The main paged layout for a ``TitledPageView``: title header → scroll
-/// view → indicator/footer, plus the swipe-hint animation.
+/// The main paged layout for a ``TitledPageView``: title header → pages → indicator/footer,
+/// plus the swipe-hint animation.
 ///
-/// Extracted as its own `View` (instead of a computed property on
-/// `TitledPageView`) so SwiftUI can diff and update it independently — a
-/// plain `@ViewBuilder` property or method is always re-evaluated as part of
-/// its owning view's `body` and never gets its own identity in the render
-/// tree.
-struct TitledPageViewPagedContent<Element, ID: Hashable, PageContent: View>: View {
+/// Its body must not read `scroll.progress`, which changes on every frame of a swipe. Views
+/// that draw the position read it themselves.
+struct TitledPageViewPagedContent<
+    Element, ID: Hashable, PageContent: View, TitleContent: View, FooterContent: View
+>: View {
 
     let collection: TitledPageCollection<Element, ID>
     let titleAlignment: TitledPageTitleAlignment
     let indicatorStyle: PaginationIndicatorStyle
-    let customTitle: ((TitledPageViewContext<ID>) -> AnyView)?
-    let customFooter: ((TitledPageViewContext<ID>) -> AnyView)?
+    let customTitle: ((TitledPageViewContext<ID>) -> TitleContent)?
+    let customFooter: ((TitledPageViewContext<ID>) -> FooterContent)?
     let content: (Element) -> PageContent
+    let scroll: TitledPageScrollState
 
     @Binding var selection: ID
-    @Binding var scrollOffsetX: CGFloat
-    @Binding var viewportWidth: CGFloat
-    @Binding var swipeHintOffset: CGFloat
-    @Binding var isSwipeHintPlaying: Bool
 
     @Environment(\.designTheme) private var theme
     @Environment(\.designPaginationStyle) private var styleOverride
-    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.designSwipeHintConfig) private var swipeHintConfig
     @Environment(\.scenePhase) private var scenePhase
@@ -65,88 +34,52 @@ struct TitledPageViewPagedContent<Element, ID: Hashable, PageContent: View>: Vie
             theme: theme,
             titleAlignment: titleAlignment
         )
-        let showIndicator = TitledPageViewMath.shouldShowIndicator(
-            count: collection.entries.count,
-            style: indicatorStyle
-        )
         let titles = collection.titles
-        let activeIdx = activeIndex
-        // SwiftUI reports `contentOffset.x` in logical coordinates, so page 0
-        // is always 0 and progress increases toward the last page — in both
-        // LTR and RTL. No layout-direction conversion is needed here; the
-        // header and indicator mirror themselves automatically in RTL.
-        let rawProgress = TitledPageViewMath.progress(
-            contentOffsetX: scrollOffsetX,
-            viewportWidth: viewportWidth
-        )
-        // Blend the hint offset so the header and indicator animate in sync with the content.
-        let hintProgress: CGFloat = viewportWidth > 0 ? (-swipeHintOffset / viewportWidth) : 0
+        let activeIndex = activeIndex
         let crossfades = reduceMotion && resolved.reduceMotionUsesCrossfade
-        let progress = crossfades ? CGFloat(activeIdx) : rawProgress + hintProgress
-        let context = pageContext(titles: titles, activeIndex: activeIdx, progress: progress)
+        let position = TitledPagePosition(scroll: scroll, activeIndex: activeIndex, isSnapped: crossfades)
 
         VStack(spacing: resolved.headerSpacing) {
             if let customTitle {
-                customTitle(context)
-            } else if resolved.titleAlignment != .hidden, collection.entries.count > 1 {
+                TitledPageCustomSlot(
+                    position: position, selection: selection, titles: titles, selectPage: jump, content: customTitle)
+            } else if resolved.titleAlignment != .hidden {
                 TitledPageViewHeader(
                     resolved: resolved,
                     entries: collection.header,
-                    progress: progress,
-                    activeIndex: activeIdx,
-                    viewportWidth: viewportWidth,
+                    position: position,
                     reduceMotion: reduceMotion,
-                    onJump: { idx in jump(to: idx, reduceMotion: reduceMotion) }
+                    onJump: jump
                 )
-            } else if resolved.titleAlignment != .hidden, let only = titles.first {
-                Text(only)
-                    .font(resolved.titleFont)
-                    .foregroundStyle(resolved.titleColor)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    .frame(maxWidth: .infinity, alignment: singleTitleAlignment(for: resolved.titleAlignment))
-                    .accessibilityHidden(true)
             }
 
-            if crossfades, collection.entries.indices.contains(activeIdx) {
+            if crossfades, collection.entries.indices.contains(activeIndex) {
                 TitledPageCrossfadeContent(
-                    collection: collection, activeID: collection.entries[activeIdx].id, content: content,
+                    collection: collection, activeID: collection.entries[activeIndex].id, content: content,
                     onStep: step
                 )
             } else {
                 TitledPageViewPagesScrollView(
                     collection: collection,
                     content: content,
-                    swipeHintOffset: swipeHintOffset,
-                    isSwipeHintPlaying: isSwipeHintPlaying,
-                    activeIndex: activeIdx,
-                    scrollOffsetX: $scrollOffsetX,
-                    selectionBinding: $selection,
-                    layoutDirection: layoutDirection,
-                    onJump: { jump(to: $0, reduceMotion: reduceMotion) }
+                    scroll: scroll,
+                    selection: $selection,
+                    onStep: step
                 )
             }
 
             if let customFooter {
-                customFooter(context)
-            } else if showIndicator {
+                TitledPageCustomSlot(
+                    position: position, selection: selection, titles: titles, selectPage: jump, content: customFooter)
+            } else if TitledPageViewMath.shouldShowIndicator(count: titles.count, style: indicatorStyle) {
                 TitledPageViewIndicator(
                     resolved: resolved,
                     style: indicatorStyle,
-                    count: collection.entries.count,
-                    activeIndex: activeIdx,
-                    progress: progress,
-                    currentTitle: titles.indices.contains(activeIdx) ? titles[activeIdx] : "",
-                    onJump: { idx in jump(to: idx, reduceMotion: reduceMotion) },
-                    onAdjustableStep: { step in
-                        let newIdx = TitledPageViewMath.stepIndex(
-                            by: step,
-                            from: activeIdx,
-                            count: collection.entries.count
-                        )
-                        jump(to: newIdx, reduceMotion: reduceMotion)
-                    },
-                    minimumHitTarget: theme.motion.minimumHitTarget
+                    count: titles.count,
+                    position: position,
+                    currentTitle: titles.indices.contains(activeIndex) ? titles[activeIndex] : "",
+                    onJump: jump,
+                    onAdjustableStep: step
                 )
             }
         }
@@ -155,14 +88,10 @@ struct TitledPageViewPagedContent<Element, ID: Hashable, PageContent: View>: Vie
                 Rectangle().fill(background)
             }
         }
-        .background(
-            GeometryReader { proxy in
-                Color.clear
-                    .preference(key: TitledPageViewViewportWidthKey.self, value: proxy.size.width)
-            }
-        )
-        .onPreferenceChange(TitledPageViewViewportWidthKey.self) { width in
-            viewportWidth = width
+        .onGeometryChange(for: CGFloat.self) { geometry in
+            geometry.size.width
+        } action: { width in
+            scroll.viewportWidth = width
         }
         .accessibilityElement(children: .contain)
         .task(
@@ -176,137 +105,141 @@ struct TitledPageViewPagedContent<Element, ID: Hashable, PageContent: View>: Vie
         }
     }
 
-    // MARK: - Navigation state helpers
+    // MARK: - Navigation
 
-    /// The index in `pages` whose id currently matches `selection`. Falls
-    /// back to the nearest integer of the scroll progress when the binding
-    /// is mid-update, which keeps the indicator and header in sync during
-    /// in-flight drags.
+    /// The index of the page whose id matches `selection`, or the page nearest the scroll
+    /// position when no page does.
     private var activeIndex: Int {
-        if let idx = collection.indices[selection] {
-            return idx
-        }
-        let progress = TitledPageViewMath.progress(
-            contentOffsetX: scrollOffsetX,
-            viewportWidth: viewportWidth
-        )
-        return TitledPageViewMath.stepIndex(
-            by: 0,
-            from: Int(progress.rounded()),
-            count: collection.entries.count
-        )
+        collection.indices[selection]
+            ?? TitledPageViewMath.stepIndex(
+                by: 0, from: Int(scroll.pageProgress.rounded()), count: collection.entries.count)
     }
 
     /// Not `private` so tests can drive it directly rather than simulating a
     /// real tap on the header title, an indicator dot, or an accessibility
     /// adjustable action.
-    func jump(to index: Int, reduceMotion: Bool) {
+    func jump(to index: Int) {
         guard collection.entries.indices.contains(index) else { return }
-        let newID = collection.entries[index].id
-        let animation: Animation = theme.motion.animation(reducingMotion: reduceMotion)
-        withAnimation(animation) {
-            selection = newID
+        withAnimation(theme.motion.animation(reducingMotion: reduceMotion)) {
+            selection = collection.entries[index].id
         }
     }
 
-    private func step(_ delta: Int) {
-        jump(
-            to: TitledPageViewMath.stepIndex(by: delta, from: activeIndex, count: collection.entries.count),
-            reduceMotion: reduceMotion)
+    func step(by delta: Int) {
+        jump(to: TitledPageViewMath.stepIndex(by: delta, from: activeIndex, count: collection.entries.count))
     }
 
-    private func pageContext(
-        titles: [String],
-        activeIndex: Int,
-        progress: CGFloat
-    ) -> TitledPageViewContext<ID> {
-        TitledPageViewContext(
-            selection: selection,
-            activeIndex: activeIndex,
-            progress: Double(progress),
-            pageCount: collection.entries.count,
-            titles: titles,
-            currentTitle: titles.indices.contains(activeIndex) ? titles[activeIndex] : "",
-            previousTitle: titles.indices.contains(activeIndex - 1) ? titles[activeIndex - 1] : nil,
-            nextTitle: titles.indices.contains(activeIndex + 1) ? titles[activeIndex + 1] : nil,
-            selectPage: { idx in jump(to: idx, reduceMotion: reduceMotion) }
-        )
-    }
-
-    private func singleTitleAlignment(for titleAlignment: TitledPageTitleAlignment) -> Alignment {
-        switch titleAlignment {
-        case .automatic, .leading:
-            return .leading
-        case .trailing:
-            return .trailing
-        case .center:
-            return .center
-        case .hidden:
-            return .leading
-        }
-    }
+    // MARK: - Swipe hint
 
     /// Plays a brief peek animation that reveals the leading edge of the next page,
-    /// then springs back. Fires once on first appearance when: hints are enabled,
-    /// there are 2+ pages, the user is still on page 0, and Reduce Motion is off.
-    func playSwipeHintIfNeeded(reduceMotion: Bool) async {
+    /// then springs back. Fires once per installation when hints are enabled, there are
+    /// 2+ pages, the user is still on page 0, and Reduce Motion is off.
+    ///
+    /// Each half starts when the animation before it completes, so a theme's
+    /// `motion.selectionAnimation` sets the pace of the whole hint.
+    func playSwipeHintIfNeeded(reduceMotion: Bool, defaults: UserDefaults = .standard) async {
         guard swipeHintConfig.isEnabled, collection.entries.count > 1, !reduceMotion else { return }
-        let hintDistance = swipeHintConfig.distance ?? theme.spacing.fiveUnits
         do {
             try await Task.sleep(for: .seconds(swipeHintConfig.delay))
-            guard activeIndex == 0, TitledPageSwipeHintHistory.claim() else { return }
-            isSwipeHintPlaying = true
-            // Shifting content left reveals the next page in both LTR (next is right)
-            // and RTL (next is left in physical layout), and keeps hintProgress positive.
-            withAnimation(.easeOut(duration: 0.3)) {
-                swipeHintOffset = -hintDistance
-            }
-            try await Task.sleep(for: .seconds(0.38))
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.68)) {
-                swipeHintOffset = 0
-            }
-            try await Task.sleep(for: .seconds(0.5))
         } catch {
-            swipeHintOffset = 0
+            return
         }
-        isSwipeHintPlaying = false
+        guard activeIndex == 0, TitledPageSwipeHintHistory.claim(in: defaults) else { return }
+
+        let animation = theme.motion.selectionAnimation
+        scroll.isHintPlaying = true
+        withAnimation(animation) {
+            // Shifting content left reveals the next page in both LTR (next is right)
+            // and RTL (next is left in physical layout), and keeps the progress positive.
+            scroll.hintOffset = -(swipeHintConfig.distance ?? theme.spacing.fiveUnits)
+        } completion: {
+            withAnimation(animation) {
+                scroll.hintOffset = 0
+            } completion: {
+                scroll.isHintPlaying = false
+            }
+        }
+    }
+}
+
+private struct SwipeHintTaskID: Equatable {
+    let configuration: TitledPageSwipeHintConfig
+    let reduceMotion: Bool
+    let sceneActive: Bool
+    let pageCount: Int
+}
+
+// MARK: - Position
+
+/// Where a ``TitledPageView`` is: the selected page, and the continuous position to draw.
+@MainActor
+struct TitledPagePosition {
+    let scroll: TitledPageScrollState
+    let activeIndex: Int
+    /// Whether the position jumps from page to page, as it does while pages cross-fade.
+    let isSnapped: Bool
+
+    /// The continuous position. Reading it in a view's body updates that view on every frame of
+    /// a swipe, so read it only in the smallest view that draws it.
+    var progress: CGFloat { isSnapped ? CGFloat(activeIndex) : scroll.progress }
+}
+
+// MARK: - Custom title and footer
+
+/// Runs a caller's title or footer builder with the current page state.
+struct TitledPageCustomSlot<ID: Hashable, Content: View>: View {
+    let position: TitledPagePosition
+    let selection: ID
+    let titles: [String]
+    let selectPage: (Int) -> Void
+    let content: (TitledPageViewContext<ID>) -> Content
+
+    var body: some View {
+        let index = position.activeIndex
+        content(
+            TitledPageViewContext(
+                selection: selection,
+                activeIndex: index,
+                progress: Double(position.progress),
+                pageCount: titles.count,
+                titles: titles,
+                currentTitle: titles.indices.contains(index) ? titles[index] : "",
+                previousTitle: titles.indices.contains(index - 1) ? titles[index - 1] : nil,
+                nextTitle: titles.indices.contains(index + 1) ? titles[index + 1] : nil,
+                selectPage: selectPage
+            )
+        )
     }
 }
 
 // MARK: - Pages scroll view
 
 /// The horizontally-paging `ScrollView` of page content.
-///
-/// A dedicated `View` type — rather than an inline `@ViewBuilder` property —
-/// so SwiftUI can diff and update it independently of the header and
-/// indicator around it.
 struct TitledPageViewPagesScrollView<Element, ID: Hashable, PageContent: View>: View {
 
     let collection: TitledPageCollection<Element, ID>
     let content: (Element) -> PageContent
-    let swipeHintOffset: CGFloat
-    let isSwipeHintPlaying: Bool
-    let activeIndex: Int
+    let scroll: TitledPageScrollState
 
-    @Binding var scrollOffsetX: CGFloat
-    @Binding var selectionBinding: ID
+    @Binding var selection: ID
 
-    let layoutDirection: LayoutDirection
-    let onJump: (Int) -> Void
+    let onStep: (Int) -> Void
+
+    @Environment(\.layoutDirection) private var layoutDirection
 
     /// Bridges the `ID?` shape required by `scrollPosition(id:)` to the
     /// non-optional `Binding<ID>` API. Updates must name an existing page.
     private var scrollPositionBinding: Binding<ID?> {
         Binding(
-            get: { selectionBinding },
+            get: { selection },
             set: { value in
                 guard let value, collection.indices[value] != nil else { return }
-                selectionBinding = value
+                selection = value
             })
     }
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(collection.entries) { page in
                     content(page.element)
@@ -316,16 +249,17 @@ struct TitledPageViewPagesScrollView<Element, ID: Hashable, PageContent: View>: 
                         .accessibilityLabel(Text(page.title))
                 }
             }
-            .offset(x: swipeHintOffset)
+            .modifier(TitledPageHintOffset(scroll: scroll))
             .scrollTargetLayout()
         }
+        .scrollIndicators(.hidden)
         .scrollTargetBehavior(.paging)
-        .scrollDisabled(isSwipeHintPlaying)
+        .scrollDisabled(scroll.isHintPlaying)
         .scrollPosition(id: scrollPositionBinding)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
-            geometry.contentOffset.x
-        } action: { _, newValue in
-            scrollOffsetX = newValue
+            TitledPageViewMath.progress(in: geometry, layoutDirection: layoutDirection)
+        } action: { _, progress in
+            scroll.pageProgress = progress
         }
         .accessibilityScrollAction { edge in
             stepScroll(edge: edge)
@@ -338,25 +272,20 @@ struct TitledPageViewPagesScrollView<Element, ID: Hashable, PageContent: View>: 
     /// Not `private` so tests can drive it directly rather than simulating a
     /// real VoiceOver accessibility scroll gesture.
     func stepScroll(edge: Edge) {
-        let delta = TitledPageViewMath.accessibilityStep(
-            for: edge,
-            layoutDirection: layoutDirection
-        )
-        let newIdx = TitledPageViewMath.stepIndex(
-            by: delta,
-            from: activeIndex,
-            count: collection.entries.count
-        )
-        onJump(newIdx)
+        onStep(ScrollLayoutMath.accessibilityStep(for: edge, layoutDirection: layoutDirection))
     }
 }
 
-private struct SwipeHintTaskID: Equatable {
-    let configuration: TitledPageSwipeHintConfig
-    let reduceMotion: Bool
-    let sceneActive: Bool
-    let pageCount: Int
+/// Shifts the pages while the swipe hint plays, without updating the pages themselves.
+private struct TitledPageHintOffset: ViewModifier {
+    let scroll: TitledPageScrollState
+
+    func body(content: Content) -> some View {
+        content.offset(x: scroll.hintOffset)
+    }
 }
+
+// MARK: - Crossfading pages
 
 struct TitledPageCrossfadeContent<Element, ID: Hashable, PageContent: View>: View {
     let collection: TitledPageCollection<Element, ID>
@@ -376,13 +305,13 @@ struct TitledPageCrossfadeContent<Element, ID: Hashable, PageContent: View>: Vie
         .animation(theme.motion.animation(reducingMotion: true), value: activeID)
         .gesture(
             DragGesture().onEnded { value in
-                guard abs(value.translation.width) > theme.motion.minimumHitTarget else { return }
+                guard abs(value.translation.width) > theme.controls.minimumHitTarget else { return }
                 let physicalStep = value.translation.width < 0 ? 1 : -1
                 onStep(layoutDirection == .rightToLeft ? -physicalStep : physicalStep)
             }
         )
         .accessibilityScrollAction { edge in
-            onStep(TitledPageViewMath.accessibilityStep(for: edge, layoutDirection: layoutDirection))
+            onStep(ScrollLayoutMath.accessibilityStep(for: edge, layoutDirection: layoutDirection))
         }
     }
 }
@@ -407,15 +336,5 @@ private struct TitledPageCrossfadePage<Element, ID: Hashable, PageContent: View>
         .onChange(of: isActive, initial: true) { _, active in
             if active && !hasBeenActive { hasBeenActive = true }
         }
-    }
-}
-
-// MARK: - Preference keys
-
-struct TitledPageViewViewportWidthKey: PreferenceKey {
-    static var defaultValue: CGFloat { 0 }
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
     }
 }

@@ -146,10 +146,12 @@ struct FloatingActionButtonInteractionTests {
         let state = FloatingActionTestState()
         let binding = Binding(get: { state.expanded }, set: { state.expanded = $0 })
         for _ in 0..<5 {
-            FloatingActionButtonInteraction.toggle(isExpanded: binding, hasItems: true, isEnabled: true)
+            FloatingActionButtonInteraction.toggle(
+                isExpanded: binding, hasItems: true, isEnabled: true, restoreFocus: {})
         }
         #expect(state.expanded)
-        FloatingActionButtonInteraction.toggle(isExpanded: binding, hasItems: true, isEnabled: true)
+        FloatingActionButtonInteraction.toggle(
+            isExpanded: binding, hasItems: true, isEnabled: true, restoreFocus: {})
         #expect(!state.expanded)
     }
 
@@ -157,9 +159,13 @@ struct FloatingActionButtonInteractionTests {
     func disabledToggle() {
         let state = FloatingActionTestState()
         let binding = Binding(get: { state.expanded }, set: { state.expanded = $0 })
-        FloatingActionButtonInteraction.toggle(isExpanded: binding, hasItems: false, isEnabled: true)
-        FloatingActionButtonInteraction.toggle(isExpanded: binding, hasItems: true, isEnabled: false)
+        var restorations = 0
+        FloatingActionButtonInteraction.toggle(
+            isExpanded: binding, hasItems: false, isEnabled: true, restoreFocus: { restorations += 1 })
+        FloatingActionButtonInteraction.toggle(
+            isExpanded: binding, hasItems: true, isEnabled: false, restoreFocus: { restorations += 1 })
         #expect(!state.expanded)
+        #expect(restorations == 0)
     }
 
     @Test("selection invokes once and applies collapse before the callback", arguments: [false, true])
@@ -169,7 +175,7 @@ struct FloatingActionButtonInteractionTests {
         let binding = Binding(get: { state.expanded }, set: { state.expanded = $0 })
         var calls = 0
         FloatingActionButtonInteraction.select(
-            7, isExpanded: binding, isEnabled: true, collapsesOnSelection: collapses
+            7, isExpanded: binding, isEnabled: true, collapsesOnSelection: collapses, restoreFocus: {}
         ) { selected in
             #expect(selected == 7)
             #expect(state.expanded == !collapses)
@@ -184,14 +190,55 @@ struct FloatingActionButtonInteractionTests {
         let binding = Binding(get: { state.expanded }, set: { state.expanded = $0 })
         var calls = 0
         FloatingActionButtonInteraction.select(
-            0, isExpanded: binding, isEnabled: true, collapsesOnSelection: true
+            0, isExpanded: binding, isEnabled: true, collapsesOnSelection: true, restoreFocus: { calls += 1 }
         ) { _ in calls += 1 }
         state.expanded = true
         FloatingActionButtonInteraction.select(
-            0, isExpanded: binding, isEnabled: false, collapsesOnSelection: true
+            0, isExpanded: binding, isEnabled: false, collapsesOnSelection: true, restoreFocus: { calls += 1 }
         ) { _ in calls += 1 }
         #expect(calls == 0)
         #expect(state.expanded)
+    }
+}
+
+@MainActor
+@Suite("Floating action focus restoration")
+struct FloatingActionFocusRestorationTests {
+    @Test("collapsing with the trigger returns focus to it")
+    func triggerCollapse() {
+        let state = FloatingActionTestState()
+        state.expanded = true
+        let binding = Binding(get: { state.expanded }, set: { state.expanded = $0 })
+        var restorations = 0
+        FloatingActionButtonInteraction.toggle(
+            isExpanded: binding, hasItems: true, isEnabled: true, restoreFocus: { restorations += 1 })
+        #expect(!state.expanded)
+        #expect(restorations == 1)
+    }
+
+    @Test("dismissing returns focus only when there was something to collapse")
+    func dismissal() {
+        let state = FloatingActionTestState()
+        state.expanded = true
+        let binding = Binding(get: { state.expanded }, set: { state.expanded = $0 })
+        var restorations = 0
+        FloatingActionButtonInteraction.collapse(isExpanded: binding) { restorations += 1 }
+        FloatingActionButtonInteraction.collapse(isExpanded: binding) { restorations += 1 }
+        #expect(!state.expanded)
+        #expect(restorations == 1)
+    }
+
+    @Test("a collapsing selection returns focus before the callback can move it", arguments: [false, true])
+    func selection(collapses: Bool) {
+        let state = FloatingActionTestState()
+        state.expanded = true
+        let binding = Binding(get: { state.expanded }, set: { state.expanded = $0 })
+        var events: [String] = []
+        FloatingActionButtonInteraction.select(
+            0, isExpanded: binding, isEnabled: true, collapsesOnSelection: collapses,
+            restoreFocus: { events.append("focus") }
+        ) { _ in events.append("select") }
+        #expect(events == (collapses ? ["focus", "select"] : ["select"]))
     }
 }
 
@@ -441,14 +488,14 @@ struct ExpandableFloatingActionButtonTests {
             let host = HostedView(FloatingActionTestView(state: state), size: CGSize(width: 300, height: 240))
             defer { host.close() }
             _ = host.waitForStableRender()
-            try click(host, at: CGPoint(x: 276, y: 24))
+            try click(at: CGPoint(x: 276, y: 24), in: host.window)
             _ = host.waitForStableRender()
             #expect(state.expanded)
-            try click(host, at: CGPoint(x: 276, y: 78))
+            try click(at: CGPoint(x: 276, y: 78), in: host.window)
             _ = host.waitForStableRender()
             #expect(state.selections == [0])
             #expect(!state.expanded)
-            try click(host, at: CGPoint(x: 276, y: 78))
+            try click(at: CGPoint(x: 276, y: 78), in: host.window)
             #expect(state.selections == [0])
         }
 
@@ -460,11 +507,11 @@ struct ExpandableFloatingActionButtonTests {
             let host = HostedView(FloatingActionTestView(state: state), size: CGSize(width: 300, height: 240))
             defer { host.close() }
             _ = host.waitForStableRender()
-            try click(host, at: CGPoint(x: 250, y: 78))
+            try click(at: CGPoint(x: 250, y: 78), in: host.window)
             #expect(state.selections.isEmpty)
             state.disabled = true
             _ = host.waitForStableRender()
-            try click(host, at: CGPoint(x: 276, y: 24))
+            try click(at: CGPoint(x: 276, y: 24), in: host.window)
             #expect(state.expanded)
         }
 
@@ -475,7 +522,7 @@ struct ExpandableFloatingActionButtonTests {
             defer { host.close() }
             _ = host.waitForStableRender()
             for _ in 0..<5 {
-                try click(host, at: CGPoint(x: 276, y: 24))
+                try click(at: CGPoint(x: 276, y: 24), in: host.window)
                 RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.01))
             }
             _ = host.waitForStableRender()
@@ -490,7 +537,7 @@ struct ExpandableFloatingActionButtonTests {
             defer { host.close() }
             host.window.makeKeyAndOrderFront(nil)
             _ = host.waitForStableRender()
-            try click(host, at: CGPoint(x: 276, y: 24))
+            try click(at: CGPoint(x: 276, y: 24), in: host.window)
             _ = host.waitForStableRender()
             #expect(state.expanded)
             let event = try #require(
@@ -505,20 +552,6 @@ struct ExpandableFloatingActionButtonTests {
             host.window.sendEvent(event)
             _ = host.waitForStableRender()
             #expect(!state.expanded)
-        }
-
-        private func click<Content: View>(_ host: HostedView<Content>, at point: CGPoint) throws {
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                let event = try #require(
-                    NSEvent.mouseEvent(
-                        with: type, location: point, modifierFlags: [],
-                        timestamp: ProcessInfo.processInfo.systemUptime,
-                        windowNumber: host.window.windowNumber, context: nil,
-                        eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0
-                    )
-                )
-                host.window.sendEvent(event)
-            }
         }
 
         private func scrollViews(in view: NSView) -> [NSScrollView] {

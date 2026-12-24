@@ -1,40 +1,28 @@
-import Components
-import SwiftUI
-import Testing
+#if canImport(AppKit)
+    import AppKit
+    import Components
+    import SwiftUI
+    import TestCommonsUI
+    import Testing
 
-@MainActor
-@Suite("CompactActionButton")
-struct CompactActionButtonTests {
+    @MainActor
+    @Suite("CompactActionButton", .serialized)
+    struct CompactActionButtonTests {
+        @Test("SwiftUI's disabled modifier controls whether taps run the action", arguments: [false, true])
+        func disabledModifier(isDisabled: Bool) throws {
+            var taps = 0
+            let size = CGSize(width: 200, height: 100)
+            let hosted = HostedView(
+                CompactActionButton(title: "Action", icon: "star") { taps += 1 }
+                    .disabled(isDisabled)
+                    .frame(width: size.width, height: size.height),
+                size: size
+            )
+            defer { hosted.close() }
 
-    @Test("default init is not disabled")
-    func defaultNotDisabled() {
-        var tapCount = 0
-        _ = CompactActionButton(title: "Go", icon: "arrow.right") { tapCount += 1 }
-        #expect(tapCount == 0)
+            try click(at: CGPoint(x: size.width / 2, y: size.height / 2), in: hosted.window)
+
+            #expect(taps == (isDisabled ? 0 : 1))
+        }
     }
-
-    @Test("explicit isDisabled true suppresses interaction")
-    func explicitDisabled() {
-        _ = CompactActionButton(title: "Go", icon: "arrow.right", isDisabled: true) {}
-    }
-
-    @Test("explicit isDisabled false allows interaction")
-    func explicitEnabled() {
-        _ = CompactActionButton(title: "Go", icon: "arrow.right", isDisabled: false) {}
-    }
-
-    @Test("nil isDisabled defers to environment disabled state")
-    func environmentDisabled() {
-        // When no explicit value is passed, the view reads @Environment(\.isEnabled)
-        let button = CompactActionButton(title: "Go", icon: "arrow.right") {}
-        let disabled = button.disabled(true)
-        _ = disabled
-    }
-
-    @Test("respects SwiftUI .disabled() modifier")
-    func swiftUIDisabledModifier() {
-        let view = CompactActionButton(title: "Share", icon: "globe") {}
-            .disabled(true)
-        _ = view
-    }
-}
+#endif

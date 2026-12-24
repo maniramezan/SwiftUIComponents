@@ -18,6 +18,11 @@ import SwiftUI
 /// to the internally rendered buttons with ``triggerAccessibilityIdentifier(_:)``
 /// and ``itemAccessibilityIdentifier(_:)``.
 ///
+/// Collapsing from inside the component (the trigger, a selection, or Escape) returns
+/// keyboard and accessibility focus to the trigger. Focus moves before `onSelect` runs,
+/// so that callback can still move it elsewhere. A collapse that you drive through
+/// `isExpanded` leaves focus where it is.
+///
 /// ```swift
 /// ExpandableFloatingActionButton(
 ///     items: actions, isExpanded: $isExpanded, onSelect: performAction
@@ -45,6 +50,7 @@ public struct ExpandableFloatingActionButton<Item: Identifiable, TriggerLabel: V
     private let expandedLabel: TriggerLabel
     private let itemLabel: (Item) -> ItemLabel
     @FocusState private var isTriggerFocused: Bool
+    @AccessibilityFocusState private var isTriggerAccessibilityFocused: Bool
     @Environment(\.designTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.layoutDirection) private var layoutDirection
@@ -112,11 +118,9 @@ public struct ExpandableFloatingActionButton<Item: Identifiable, TriggerLabel: V
         ) {
             FloatingActionButton(showsTitle: showsTitle) {
                 FloatingActionButtonInteraction.toggle(
-                    isExpanded: $isExpanded, hasItems: !items.isEmpty, isEnabled: isEnabled
+                    isExpanded: $isExpanded, hasItems: !items.isEmpty, isEnabled: isEnabled,
+                    restoreFocus: focusTrigger
                 )
-                if isExpanded {
-                    isTriggerFocused = true
-                }
             } label: {
                 ZStack {
                     collapsedLabel
@@ -130,7 +134,8 @@ public struct ExpandableFloatingActionButton<Item: Identifiable, TriggerLabel: V
             .disabled(items.isEmpty)
             .focusable()
             .focused($isTriggerFocused)
-            .accessibilityValue(Text(expanded ? Strings.FloatingAction.expanded : Strings.FloatingAction.collapsed))
+            .accessibilityFocused($isTriggerAccessibilityFocused)
+            .accessibilityValue(Text(expanded ? Strings.Disclosure.expanded : Strings.Disclosure.collapsed))
             .modifier(ControlAccessibilityModifier(accessibility: ControlAccessibility(identifier: triggerIdentifier)))
             .layoutPriority(1)
             .zIndex(1)
@@ -149,6 +154,7 @@ public struct ExpandableFloatingActionButton<Item: Identifiable, TriggerLabel: V
                         isExpanded: $isExpanded,
                         isEnabled: isEnabled && !isItemDisabled(item),
                         collapsesOnSelection: collapsesOnSelection,
+                        restoreFocus: focusTrigger,
                         onSelect: onSelect
                     )
                 },
@@ -162,14 +168,14 @@ public struct ExpandableFloatingActionButton<Item: Identifiable, TriggerLabel: V
         }
         .animation(theme.motion.animation(reducingMotion: reduceMotion), value: expanded)
         .accessibilityElement(children: .contain)
-        .accessibilityAction(.escape) { isExpanded = false }
+        .accessibilityAction(.escape, dismiss)
         .onKeyPress(.escape) {
             guard expanded else { return .ignored }
-            isExpanded = false
+            dismiss()
             return .handled
         }
         #if os(macOS)
-            .onExitCommand { isExpanded = false }
+            .onExitCommand(perform: dismiss)
         #endif
         .onChange(of: items.isEmpty, initial: true) { _, isEmpty in
             if isEmpty {
@@ -187,6 +193,15 @@ public struct ExpandableFloatingActionButton<Item: Identifiable, TriggerLabel: V
 }
 
 extension ExpandableFloatingActionButton {
+    private func focusTrigger() {
+        isTriggerFocused = true
+        isTriggerAccessibilityFocused = true
+    }
+
+    private func dismiss() {
+        FloatingActionButtonInteraction.collapse(isExpanded: $isExpanded, restoreFocus: focusTrigger)
+    }
+
     /// Returns a copy whose trigger button carries the given UI automation identifier.
     ///
     /// - Parameter identifier: A stable identifier independent of localized text. `nil`
@@ -219,7 +234,7 @@ private struct FloatingActionStrip<Item: Identifiable, ItemLabel: View>: View {
     let onSelect: (Item) -> Void
     let itemLabel: (Item) -> ItemLabel
     @Environment(\.layoutDirection) private var layoutDirection
-    @State private var scrollGeometry = ScrollGeometrySnapshot()
+    @Environment(\.designTheme) private var theme
 
     var body: some View {
         GeometryReader { geometry in
@@ -234,16 +249,9 @@ private struct FloatingActionStrip<Item: Identifiable, ItemLabel: View>: View {
                 }
                 .scrollIndicators(.hidden)
                 .defaultScrollAnchor(direction.scrollAnchor(edge: edge))
-                .onScrollGeometryChange(for: ScrollGeometrySnapshot.self) { value in
-                    ScrollGeometrySnapshot(
-                        offsetX: value.contentOffset.x + value.contentInsets.leading,
-                        contentWidth: value.contentSize.width,
-                        viewportWidth: value.containerSize.width
-                    )
-                } action: { _, value in
-                    scrollGeometry = value
-                }
-                .modifier(FloatingActionScrollVeil(isHorizontal: direction.isHorizontal, geometry: scrollGeometry))
+                .scrollEdgeFade(
+                    direction.isHorizontal ? .horizontal : .vertical, length: theme.spacing.twoUnits
+                )
                 .onChange(of: direction) {
                     if let first = items.first {
                         proxy.scrollTo(first.id, anchor: direction.scrollAnchor(edge: edge))
@@ -331,25 +339,9 @@ private struct FloatingActionItemLabel<Content: View>: View {
         }
         .font(theme.typography.subheadlineMedium)
         .designPillMetrics(horizontalPadding: showsTitle ? nil : theme.spacing.oneUnit)
-        .frame(minWidth: theme.motion.minimumHitTarget)
+        .frame(minWidth: theme.controls.minimumHitTarget)
         .fixedSize(horizontal: false, vertical: true)
         .designCapsuleSurface(isSelected: isSelected)
-    }
-}
-
-private struct FloatingActionScrollVeil: ViewModifier {
-    let isHorizontal: Bool
-    let geometry: ScrollGeometrySnapshot
-    @Environment(\.designTheme) private var theme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func body(content: Content) -> some View {
-        content.scrollEdgeVeil(
-            geometry: isHorizontal ? geometry : ScrollGeometrySnapshot(),
-            animation: theme.motion.animation(reducingMotion: reduceMotion),
-            troughColor: theme.colors.background,
-            bandWidth: theme.spacing.twoUnits
-        )
     }
 }
 

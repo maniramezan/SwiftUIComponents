@@ -1,39 +1,15 @@
 import DesignSystem
 import SwiftUI
 
-/// Applies typography and foreground color from the active design theme.
-///
-public struct TypeStyle: ViewModifier {
-    private let role: TextRole
+/// Applies a role's font and foreground color. See `designTextStyle(_:)`.
+struct TypeStyle: ViewModifier {
+    let role: TextRole
     @Environment(\.designTheme) private var theme
 
-    /// Creates a text-style modifier.
-    public init(_ role: TextRole) {
-        self.role = role
-    }
-
-    /// Applies the themed font and foreground color to the wrapped content.
-    public func body(content: Content) -> some View {
+    func body(content: Content) -> some View {
         content
-            .font(font)
+            .typography(role.slot)
             .foregroundStyle(color)
-    }
-
-    @MainActor private var font: Font {
-        switch role {
-        case .title:
-            theme.typography.title2
-        case .headline:
-            theme.typography.headline
-        case .body:
-            theme.typography.body
-        case .secondary:
-            theme.typography.footnote
-        case .caption:
-            theme.typography.caption
-        case .error:
-            theme.typography.footnote
-        }
     }
 
     @MainActor private var color: Color {
@@ -48,10 +24,25 @@ public struct TypeStyle: ViewModifier {
     }
 }
 
+extension TextRole {
+    /// The rung of the type scale a role is set in.
+    var slot: TypographySlot {
+        switch self {
+        case .title: .title2
+        case .headline: .headline
+        case .body: .body
+        case .secondary, .error: .footnote
+        case .caption: .caption
+        }
+    }
+}
+
 public extension View {
-    /// Applies a themed text style.
+    /// Applies the font and foreground color the active theme gives a text role.
+    ///
+    /// - Parameter role: The semantic role of the text.
     func designTextStyle(_ role: TextRole) -> some View {
-        modifier(TypeStyle(role))
+        modifier(TypeStyle(role: role))
     }
 }
 

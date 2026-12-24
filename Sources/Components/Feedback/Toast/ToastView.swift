@@ -67,21 +67,18 @@ public struct ToastView: View {
                     Text(action.title)
                         .font(theme.typography.button)
                         .foregroundStyle(accentColor)
+                        .frame(
+                            minWidth: theme.controls.minimumHitTarget,
+                            minHeight: theme.controls.minimumHitTarget
+                        )
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .frame(minWidth: theme.motion.minimumHitTarget, minHeight: theme.motion.minimumHitTarget)
             }
         }
         .padding(.vertical, theme.spacing.oneAndHalfUnits)
         .padding(.horizontal, theme.spacing.twoUnits)
-        .background(
-            theme.colors.container,
-            in: RoundedRectangle(cornerRadius: theme.radius.oneAndHalfUnits, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: theme.radius.oneAndHalfUnits, style: .continuous)
-                .strokeBorder(theme.colors.border, lineWidth: theme.stroke.hairline)
-        }
+        .designCardSurface()
     }
 }
 

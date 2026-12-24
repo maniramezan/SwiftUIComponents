@@ -52,16 +52,9 @@ public struct TitledPageSwipeHintConfig: Sendable, Equatable {
 
 // MARK: - Environment
 
-private struct DesignSwipeHintConfigKey: EnvironmentKey {
-    static let defaultValue = TitledPageSwipeHintConfig.default
-}
-
 extension EnvironmentValues {
     /// Active ``TitledPageSwipeHintConfig`` for ``TitledPageView`` instances in this subtree.
-    var designSwipeHintConfig: TitledPageSwipeHintConfig {
-        get { self[DesignSwipeHintConfigKey.self] }
-        set { self[DesignSwipeHintConfigKey.self] = newValue }
-    }
+    @Entry var designSwipeHintConfig = TitledPageSwipeHintConfig.default
 }
 
 // MARK: - Modifier

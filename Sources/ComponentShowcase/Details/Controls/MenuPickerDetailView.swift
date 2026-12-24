@@ -2,76 +2,79 @@ import Components
 import DesignSystem
 import SwiftUI
 
-private struct FruitItem: MenuPickerItem {
+private struct Fruit: Identifiable {
     let id: Int
     let title: String
 }
 
 struct MenuPickerDetailView: View {
-    private static let fruits: [FruitItem] = [
-        .init(id: 0, title: "Apple"),
-        .init(id: 1, title: "Banana"),
-        .init(id: 2, title: "Cherry"),
-        .init(id: 3, title: "Mango"),
-        .init(id: 4, title: "Pineapple"),
-        .init(id: 5, title: "Strawberry"),
-        .init(id: 6, title: "Watermelon"),
-    ]
-    private static let longFruits = (0...30).map { index in
-        FruitItem(id: index, title: "Fruit \(index + 1)")
-    }
+    private static let fruits = ["Apple", "Banana", "Cherry", "Mango", "Pineapple", "Strawberry", "Watermelon"]
 
-    @State private var selected: FruitItem = Self.fruits[0]
-    @State private var longSelected: FruitItem = Self.fruits[0]
-    @State private var presentation: MenuPicker<FruitItem>.PresentationStyle = .wheel
-    @State private var customFont = false
+    @State private var selected = 0
+    @State private var presentation = MenuPicker<Int>.PresentationStyle.automatic
     @State private var usesLongList = false
+    @State private var repeatsTitles = false
+    @State private var customFont = false
+    @State private var isDisabled = false
+    @State private var controlSize = ControlSize.regular
+    @State private var reportedWidth: CGFloat = 0
     @Environment(\.designTheme) private var theme
 
+    private var fruits: [Fruit] {
+        let count = usesLongList ? 40 : Self.fruits.count
+        return (0..<count).map { index in
+            let name = Self.fruits[index % Self.fruits.count]
+            let title = repeatsTitles || index < Self.fruits.count ? name : "\(name) \(index + 1)"
+            return Fruit(id: index, title: title)
+        }
+    }
+
     var body: some View {
+        let sampleTheme = DefaultTheme(typography: DefaultTypography(fontFamily: customFont ? "Menlo" : nil))
+
         VStack(alignment: .leading, spacing: theme.spacing.twoUnits) {
-            ShowcaseSection("Default (inline menu)") {
-                MenuPicker(items: Self.fruits, currentValue: $selected)
-            }
-
-            ShowcaseSection("Long list (wheel sheet on iOS)") {
-                MenuPicker(
-                    items: Self.longFruits,
-                    currentValue: $longSelected
-                )
-            }
-
-            ShowcaseSection("Forced menu") {
-                MenuPicker(
-                    items: Self.longFruits,
-                    currentValue: $longSelected,
-                    preferredStyle: .menu
-                )
-            }
-
-            ShowcaseSection("Presentation playground") {
-                Toggle("Custom font family", isOn: $customFont)
+            ShowcaseSection("Controls") {
                 ShowcasePicker("Presentation", selection: $presentation) {
-                    Text("Automatic").tag(MenuPicker<FruitItem>.PresentationStyle.automatic)
-                    Text("Menu").tag(MenuPicker<FruitItem>.PresentationStyle.menu)
-                    Text("Wheel").tag(MenuPicker<FruitItem>.PresentationStyle.wheel)
+                    Text("Automatic").tag(MenuPicker<Int>.PresentationStyle.automatic)
+                    Text("Menu").tag(MenuPicker<Int>.PresentationStyle.menu)
+                    Text("Wheel").tag(MenuPicker<Int>.PresentationStyle.wheel)
                 }
+                ShowcaseControlSizePicker(selection: $controlSize)
                 Toggle("Long list", isOn: $usesLongList)
-                if usesLongList {
-                    MenuPicker(items: Self.longFruits, currentValue: $longSelected, preferredStyle: presentation)
-                        .designTheme(
-                            DefaultTheme(typography: DefaultTypography(fontFamily: customFont ? "Menlo" : nil)))
-                } else {
-                    MenuPicker(items: Self.fruits, currentValue: $selected, preferredStyle: presentation)
-                        .designTheme(
-                            DefaultTheme(typography: DefaultTypography(fontFamily: customFont ? "Menlo" : nil)))
-                }
+                Toggle("Repeated titles", isOn: $repeatsTitles)
+                Toggle("Custom font family", isOn: $customFont)
+                Toggle("Disable samples", isOn: $isDisabled)
                 Text("Wheel presentation uses a native dropdown on macOS.")
             }
 
-            ShowcaseSection("Disabled") {
-                MenuPicker(items: Self.fruits, currentValue: .constant(Self.fruits[0]))
-                    .disabled(true)
+            ShowcaseSection("Single picker") {
+                MenuPicker(
+                    items: fruits, id: \.id, selection: $selected, title: \.title, preferredStyle: presentation,
+                    onWidthChange: { reportedWidth = $0 }
+                )
+                .designTheme(sampleTheme)
+                .disabled(isDisabled)
+                .controlSize(controlSize)
+                Text("Reported width: \(Int(reportedWidth)) points")
+                    .designTextStyle(.secondary)
+            }
+
+            ShowcaseSection("Side by side") {
+                HStack(spacing: theme.spacing.twoUnits) {
+                    MenuPicker(
+                        items: fruits, id: \.id, selection: $selected, title: \.title, preferredStyle: presentation)
+                    MenuPicker(
+                        items: 2020...2030, id: \.self, selection: .constant(2026), title: \.description,
+                        preferredStyle: presentation)
+                }
+                .designTheme(sampleTheme)
+                .disabled(isDisabled)
+                .controlSize(controlSize)
+            }
+        }
+        .onChange(of: usesLongList) { _, isLong in
+            if !isLong, selected >= Self.fruits.count {
+                selected = 0
             }
         }
     }

@@ -6,35 +6,35 @@ struct CompactActionDetailView: View {
     @State private var title = "Action"
     @State private var icon = "star"
     @State private var disabled = false
+    @State private var controlSize = ControlSize.regular
     @State private var taps = 0
     @Environment(\.designTheme) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.twoUnits) {
-            ShowcaseSection("Playground") {
+            ShowcaseSection("Settings") {
                 ShowcaseTextField("Title", text: $title)
                 ShowcaseTextField("System image", text: $icon)
+                ShowcaseControlSizePicker(selection: $controlSize)
                 Toggle("Disabled", isOn: $disabled)
-                CompactActionButton(title: title, icon: icon, isDisabled: disabled) { taps += 1 }
-                Text("Actions: \(taps)")
             }
 
             ShowcaseSection("Single action") {
-                CompactActionButton(title: "Add to Favorites", icon: "heart") {}
+                CompactActionButton(title: title, icon: icon) { taps += 1 }
+                    .disabled(disabled)
+                Text("Actions: \(taps)")
             }
 
             ShowcaseSection("Action row") {
                 FlowLayout(spacing: theme.spacing.oneUnit, lineSpacing: theme.spacing.oneUnit) {
-                    CompactActionButton(title: "Share", icon: "square.and.arrow.up") {}
-                    CompactActionButton(title: "Simplify", icon: "wand.and.stars") {}
-                    CompactActionButton(title: "Details", icon: "info.circle") {}
+                    ForEach(1...3, id: \.self) { number in
+                        CompactActionButton(title: "\(title) \(number)", icon: icon) { taps += 1 }
+                    }
                 }
-            }
-
-            ShowcaseSection("Disabled") {
-                CompactActionButton(title: "Locked", icon: "lock", isDisabled: true) {}
+                .disabled(disabled)
             }
         }
+        .controlSize(controlSize)
     }
 }
 

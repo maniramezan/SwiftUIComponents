@@ -1,7 +1,13 @@
+import DesignSystem
 import SwiftUI
+import TestCommonsUI
 import Testing
 
 @testable import Components
+
+#if canImport(AppKit)
+    import AppKit
+#endif
 
 @MainActor
 struct FlipCardTests {
@@ -64,40 +70,23 @@ struct FlipCardTests {
         }
     }
 
-    // MARK: - Controlled binding behavior
+    // MARK: - Animation
 
-    @Test("Tapping the controlled card toggles the bound face")
-    func tapTogglesBinding() {
-        var isFaceUp = true
-        let binding = Binding(get: { isFaceUp }, set: { isFaceUp = $0 })
+    @Test("Reduce Motion replaces the theme's flip and any override with the reduced animation")
+    func reducedMotionAnimation() {
+        let motion = DefaultMotion(
+            standardAnimation: .linear(duration: 1), reducedMotionAnimation: .linear(duration: 2))
+        let override = Animation.spring(duration: 3)
 
-        _ = FlipCard(isFaceUp: binding) {
-            Text("Front")
-        } back: {
-            Text("Back")
+        for candidate in [override, nil] {
+            let reduced = FlipCard<Text, Text>.flipAnimation(override: candidate, motion: motion, reducingMotion: true)
+            #expect(reduced == motion.reducedMotionAnimation)
         }
-
-        // Simulate the tap/flip action the view performs against the external binding.
-        binding.wrappedValue.toggle()
-        #expect(isFaceUp == false)
-
-        binding.wrappedValue.toggle()
-        #expect(isFaceUp == true)
-    }
-
-    @Test("Controlled card reflects external binding changes")
-    func reflectsExternalChanges() {
-        var isFaceUp = false
-        let binding = Binding(get: { isFaceUp }, set: { isFaceUp = $0 })
-
-        _ = FlipCard(isFaceUp: binding) {
-            Text("Front")
-        } back: {
-            Text("Back")
-        }
-
-        isFaceUp = true
-        #expect(binding.wrappedValue == true)
+        #expect(
+            FlipCard<Text, Text>.flipAnimation(override: nil, motion: motion, reducingMotion: false)
+                == .linear(duration: 1))
+        #expect(
+            FlipCard<Text, Text>.flipAnimation(override: override, motion: motion, reducingMotion: false) == override)
     }
 
     // MARK: - FlipAxis
@@ -139,3 +128,126 @@ struct FlipCardTests {
         )
     }
 }
+
+#if canImport(AppKit)
+    @MainActor
+    @Suite("FlipCard interaction", .serialized)
+    struct FlipCardInteractionTests {
+        @MainActor
+        @Observable
+        final class Model {
+            var isFaceUp = true
+            var text = ""
+            var controlHasFocus = false
+        }
+
+        private struct Host<Front: View>: View {
+            @Bindable var model: Model
+            let front: (Bindable<Model>) -> Front
+
+            var body: some View {
+                FlipCard(isFaceUp: $model.isFaceUp, animation: .linear(duration: 0.01)) {
+                    front($model)
+                } back: {
+                    Color.blue.frame(height: 60)
+                }
+            }
+        }
+
+        private static let size = CGSize(width: 300, height: 160)
+
+        private func host<Front: View>(
+            _ model: Model, @ViewBuilder front: @escaping (Bindable<Model>) -> Front
+        ) -> HostedView<Host<Front>> {
+            let hosted = HostedView(Host(model: model, front: front), size: Self.size)
+            _ = hosted.waitForStableRender()
+            return hosted
+        }
+
+        private func press(_ characters: String, keyCode: UInt16, in window: NSWindow) throws {
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                let event = try #require(
+                    NSEvent.keyEvent(
+                        with: type, location: .zero, modifierFlags: [],
+                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                        context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                        isARepeat: false, keyCode: keyCode
+                    ))
+                window.sendEvent(event)
+                RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+            }
+        }
+
+        @Test("Clicking the card flips the bound face, there and back")
+        func clickTogglesBinding() throws {
+            let model = Model()
+            let hosted = host(model) { _ in Color.red.frame(height: 60) }
+            defer { hosted.close() }
+
+            try click(at: CGPoint(x: 150, y: 80), in: hosted.window)
+            #expect(!model.isFaceUp)
+            try click(at: CGPoint(x: 150, y: 80), in: hosted.window)
+            #expect(model.isFaceUp)
+        }
+
+        @Test("Changing the binding from outside shows the other face")
+        func externalChange() throws {
+            let model = Model()
+            let hosted = host(model) { _ in Color.red.frame(height: 60) }
+            defer { hosted.close() }
+            func isBlue() throws -> Bool {
+                let png = try #require(hosted.renderPNG())
+                let bitmap = try #require(NSBitmapImageRep(data: png))
+                let color = try #require(bitmap.colorAt(x: bitmap.pixelsWide / 2, y: bitmap.pixelsHigh / 2))
+                return color.blueComponent > color.redComponent
+            }
+
+            #expect(try !isBlue())
+            model.isFaceUp = false
+            _ = hosted.waitForStableRender()
+            #expect(try isBlue())
+        }
+
+        @Test("Space typed into a text field on a face reaches the field and does not flip the card")
+        func textFieldKeepsSpace() throws {
+            let model = Model()
+            let hosted = host(model) { TextField("Answer", text: $0.text) }
+            defer { hosted.close() }
+            let field = try #require(editableTextField(in: hosted.hosting))
+            hosted.window.makeFirstResponder(field)
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+
+            try press(" ", keyCode: 49, in: hosted.window)
+            #expect(model.text == " ")
+            #expect(model.isFaceUp)
+            try press("\r", keyCode: 36, in: hosted.window)
+            #expect(model.isFaceUp)
+        }
+
+        private struct FocusedControl: View {
+            let model: Model
+            @FocusState private var isFocused: Bool
+
+            var body: some View {
+                Text("Control")
+                    .focusable()
+                    .focused($isFocused)
+                    .onAppear { isFocused = true }
+                    .onChange(of: isFocused) { model.controlHasFocus = isFocused }
+            }
+        }
+
+        @Test("Space and Return do not flip the card while a control on a face has focus")
+        func focusedControlKeepsKeys() throws {
+            let model = Model()
+            let hosted = host(model) { _ in FocusedControl(model: model) }
+            defer { hosted.close() }
+            try #require(model.controlHasFocus)
+
+            try press(" ", keyCode: 49, in: hosted.window)
+            #expect(model.isFaceUp)
+            try press("\r", keyCode: 36, in: hosted.window)
+            #expect(model.isFaceUp)
+        }
+    }
+#endif

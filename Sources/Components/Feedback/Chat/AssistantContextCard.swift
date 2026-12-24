@@ -21,8 +21,8 @@ public struct AssistantContextCard: View {
 
     /// How the context card's body text should be styled.
     public enum BodyStyle: Sendable {
-        /// Renders italic and wrapped in curly quotes — for quoting the
-        /// passage the subject appeared in.
+        /// Renders italic and wrapped in the environment locale's quotation marks — for
+        /// quoting the passage the subject appeared in.
         case quoted
         /// Renders as a normal secondary line — for a plain description
         /// such as a structural pattern.
@@ -93,16 +93,20 @@ public struct AssistantContextCard: View {
         )
     }
 
+    nonisolated static func quoted(_ text: String, locale: Locale) -> String {
+        "\(locale.quotationBeginDelimiter ?? "\"")\(text)\(locale.quotationEndDelimiter ?? "\"")"
+    }
 }
 
 private struct AssistantContextCardBodyLine: View {
     let text: String
     let style: AssistantContextCard.BodyStyle
+    @Environment(\.locale) private var locale
 
     var body: some View {
         switch style {
         case .quoted:
-            Text("“\(text)”").italic()
+            Text(AssistantContextCard.quoted(text, locale: locale)).italic()
         case .plain:
             Text(text)
         }

@@ -4,13 +4,13 @@
 - Review Apple SwiftUI/SwiftPM docs and recent Swift Forums posts before coding; cite notable references in PRs to demonstrate alignment.
 - When proposing a component, default to cross-platform SwiftUI APIs so it works on all declared platforms; call out platform-specific implementations explicitly if parity is not possible.
 - If a pattern is unclear, confirm with official samples, WWDC talks, or other reputable sources before committing.
-- Every change must include automated tests (`swift test`); note any manual UI verification in the PR description.
+- Every change must include automated tests (`swift test --skip ComponentSnapshot`); note any manual UI verification in the PR description.
 
 ## Project Structure & Module Organization
 - `Package.swift` is the single source of truth; keep the declared platforms (macOS 15, iOS 18, Mac Catalyst 18) consistent and only add targets when isolation truly requires it.
 - Primary sources live in `Sources/DesignSystem/` and `Sources/Components/`; store each public view or modifier in its own file with private helpers nearby.
 - `ComponentShowcase` is a demo/reference target for previews and exploration. Do not add reusable production APIs there; promote stable UI into `Components` instead.
-- Tests live under `Tests/SwiftUIComponentsTests/` and should mirror source file names (e.g., `MenuPickerTests.swift`). Shared fixtures or snapshots go in `Tests/Resources/`.
+- Tests live under `Tests/SwiftUIComponentsTests/` and should mirror source file names (e.g., `MenuPickerTests.swift`). Shared test helpers go in `Tests/SwiftUIComponentsTests/Support/`; snapshot tests go in `Tests/SwiftUIComponentsTests/Snapshots/`.
 - DocC catalogs live in `Sources/<Target>/<Target>.docc/`. Each library target has its own catalog with a landing page.
 
 ## Architecture Decisions
@@ -22,20 +22,22 @@
 
 ### Reusable Shared Helpers
 Before reaching for a bespoke implementation, check whether an existing shared helper already covers the case — deduplicating these is the intended design, not an accident:
-- **Scroll edge-fade geometry**: `ScrollLayoutMath` (`Sources/Components/Layout/Scroll/ScrollLayout.swift`) owns `edgeFade` / `accessibilityStep` and the `ScrollGeometrySnapshot` / `ScrollEdgeVeil` / `ScrollEdgeBand` types. Any horizontally scrollable component that veils its edges (`SegmentedPicker`, `CarouselRow`, `TitledPageView`) must use these, applied via the internal `View.scrollEdgeVeil(...)` modifier — do not hand-roll per-component edge-fade math or veil views.
+- **`.scrollEdgeFade(_:length:)`** (`Sources/Components/Layout/Scroll/ScrollEdgeFade.swift`): internal alpha mask that fades the ends of a horizontal or vertical `ScrollView` while content is clipped beyond them (`SegmentedPicker`, `CarouselRow`, `ExpandableFloatingActionButton`, `AssistantQuickActionChipRow`). Apply it to the `ScrollView` before its background. It tracks only which ends overflow; do not store scroll offsets to drive a fade. `ScrollLayoutMath` holds the geometry (`edgeOverflow`, `contentOffset` with its right-to-left inset correction, which paging progress shares) and `accessibilityStep`.
 - **`Bundle.requiresDesignCompatibility`** (`Sources/Components/Surfaces/Adaptive/Bundle+Compatibility.swift`): the single source for the `UIDesignRequiresCompatibility` Info.plist decision used by glass vs. fallback surfaces/buttons. Reuse it instead of re-reading the Info.plist key inline.
-- **`.designNoticeCard(background:cornerRadius:padding:)`** / `NoticeCard` (`Sources/Components/Feedback/Notice/NoticeCard.swift`): full-width, padded, rounded container for inline notice, banner, and error cards. Reuse for any surface with a fill color, `twoUnits` default padding, and `oneAndHalfUnits` corner radius.
-- **`.designPillMetrics(horizontalPadding:)`** / `PillMetrics` (`Sources/Components/Selection/Chips/PillMetrics.swift`): capsule-pill padding (`oneUnit` vertical), `minimumHitTarget` height, and capsule content shape. Combine with `.designCapsuleSurface(...)` rather than hand-rolling chip backgrounds.
-- **`theme.motion.animation(reducingMotion:)`** (`DesignSystem.Motion`): resolve the active animation from the current Reduce Motion setting. Use instead of the inline `reduceMotion ? reducedMotionAnimation : standardAnimation` ternary.
+- **`.designNoticeCard(background:cornerRadius:padding:)`** (`Sources/Components/Feedback/Notice/NoticeCard.swift`): full-width, padded, rounded container for inline notice, banner, and error cards. Reuse for any surface with a fill color, `twoUnits` default padding, and `oneAndHalfUnits` corner radius.
+- **`.designPillMetrics(horizontalPadding:)`** (`Sources/Components/Selection/Chips/PillMetrics.swift`): capsule-pill insets and height for the current `controlSize`, and a capsule hit region. Combine with `.designCapsuleSurface(...)` rather than hand-rolling chip backgrounds.
+- **`theme.controls`** (`DesignSystem.Controls`): `metrics(for: controlSize)` for a control's height and insets, `opacity(isEnabled:isPressed:)` for its state, `minimumHitTarget` for its interactive size. When a control can draw smaller than the hit target, add `MinimumHitRegion` as its content shape.
+- **`theme.motion.animation(reducingMotion:)`** / **`selectionAnimation(reducingMotion:)`** (`DesignSystem.Motion`): resolve the animation for a state change, or for content that travels between resting positions, from the current Reduce Motion setting. Use instead of an inline `reduceMotion ? … : …` ternary.
 - **`AttributedString(markdownOrPlainText:)`** (`Sources/Components/Typography/AttributedString+Markdown.swift`): parse user/model-provided Markdown with `.full` interpreted syntax, falling back to plain text on malformed input. Use for any string that *may* contain Markdown but must never crash.
 - **Typography weight ladder** (`Typography.subheadlineMedium`, `title3Semibold`, …, or `TypographySlot`): use these instead of re-weighting a slot inline (`theme.typography.subheadline.weight(.medium)`), so a custom theme's overrides flow through.
 - **Public building blocks**: settings/list rows → `ListRow`; labeled form inputs → `TextInputField`; linear progress → `ThemeProgressViewStyle`; circular identity → `AvatarView`; wrapping chips/tags → `FlowLayout`. Compose these rather than adding near-duplicates.
 
 ## API Hygiene
-- **No public conformances of types you don't own.** Never add `extension Int: SomeProtocol` (or any standard-library/SwiftUI type) to a library target — the conformance leaks into every consumer module and collides with theirs. Previews and tests use private sample types (e.g. `PreviewSegment`, `MenuPickerTestItem`).
+- **No public conformances of types you don't own.** Never add `extension Int: SomeProtocol` (or any standard-library/SwiftUI type) to a library target — the conformance leaks into every consumer module and collides with theirs. Previews and tests use private sample types (e.g. `PreviewAction`, `CarouselTestItem`).
 - **Log, don't trap, on caller misuse.** For invalid arguments (empty items, selection not in items, `rows > 1` without `rowHeight`) log an OSLog `.fault` with subsystem `com.swiftuicomponents` and degrade gracefully. `precondition`/`fatalError` crash the host app.
 - **Package-owned strings are localized.** Any text the package itself shows or speaks (placeholders, accessibility labels, role names) goes through `Strings` in `Sources/Components/Localization/Strings.swift` and the String Catalog with every locale listed in `Scripts/check-localizations.py`. Never hard-code English in an `accessibilityLabel`/`Value`/`Hint`. Caller-supplied content stays verbatim. See the `add-package-string` skill.
 - **Public value enums** conform to `Sendable` (plus `Hashable`/`CaseIterable` where it makes sense) so they can be stored in state and iterated in showcase pickers.
+- **View modifiers are the public API, not their structs.** Keep a `ViewModifier` type internal when a `View` method applies it, and document the method.
 - **Keep pure math pure.** Put geometry/pacing/decision logic in `nonisolated static` helpers (`ScrollLayoutMath`, `FlowLayout.arrange`, `TypewriterRevealPacing`) and test those directly, rather than duplicating the algorithm inside a test.
 - **Identity:** key `ForEach` by a stable model identity, never by `enumerated().offset`, when the collection can change.
 
@@ -49,14 +51,15 @@ Before reaching for a bespoke implementation, check whether an existing shared h
 ## Build, Test, and Development Commands
 - `swift package resolve` updates dependencies whenever `Package.swift` changes.
 - `swift build -Xswiftc -warnings-as-errors` performs incremental compilation with warnings treated as errors; add `--configuration release` before tagging.
-- `swift test --parallel` runs the suite locally, and `swift test --enable-code-coverage` prepares reports for coverage gates.
+- `swift test --parallel --skip ComponentSnapshot` runs the suite locally; add `--enable-code-coverage` to prepare reports for coverage gates. The skipped `ComponentSnapshot` tests only render documentation images and always exit non-zero in record mode.
+- `xcodebuild build -scheme SwiftUIComponents-Package -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO` compiles for iOS; use `generic/platform=macOS,variant=Mac Catalyst` for Mac Catalyst. CI runs both.
 - `swift package generate-documentation --target <Target> --warnings-as-errors` validates DocC locally.
-- `./Scripts/validate.sh` runs exactly what CI runs: resolve, `swift format lint --strict`, `check-localizations.py`, `check-doc-comments.py`, a warnings-as-errors build, and the tests.
+- `./Scripts/validate.sh` runs the macOS checks CI runs: resolve, `swift format lint --strict`, `check-localizations.py`, `check-doc-comments.py`, a warnings-as-errors build, and the tests.
 - `python3 Scripts/check-localizations.py` and `python3 Scripts/check-doc-comments.py` need only Python, so run them even where no Swift toolchain is available.
 
 ### Working without a Swift toolchain
 SwiftUI only builds on Apple platforms. In a Linux container (for example a cloud agent session) you cannot build, lint, or test: run the two Python checks above, keep lines within the 120-column `.swift-format` limit by hand (wrap long `comment:` strings onto their own line, as `Strings.swift` does), and say plainly in the PR that the change was not compiled locally and relies on CI.
-- `open Package.swift` launches Xcode 16 for previews, Instruments, and doc comments.
+- `open Package.swift` launches Xcode (27.1 or later) for previews, Instruments, and doc comments.
 
 ## Documentation Requirements
 - Keep temporary prompts, audit notes, and scratch artifacts in `/tmp`, outside the repository. Commit skills, agent instructions, and documentation only when they are intended for lasting reference.
@@ -67,7 +70,7 @@ SwiftUI only builds on Apple platforms. In a Linux container (for example a clou
 - Keep `docs/ai-integration.md` (the consumer API reference and copy-paste snippet) on the current public API names and initializer signatures.
 
 ## Coding Style & Naming Conventions
-- Follow the Swift API Design Guidelines: UpperCamelCase for types, lowerCamelCase for functions and variables, protocols named for capabilities (`SelectableMenuItem`).
+- Follow the Swift API Design Guidelines: UpperCamelCase for types, lowerCamelCase for functions and variables, protocols named for capabilities (`CarouselShelfConvertible`).
 - Prefer value semantics (`struct`, `enum`) and immutable `let` bindings; use four-space indentation and limit each file to one public type.
 - Document all public APIs with `///` comments that describe behavior, inputs, and assumptions.
 - Put every comment on its own line, including comments in documentation examples. Never use inline or trailing comments.
@@ -109,11 +112,11 @@ SwiftUI only builds on Apple platforms. In a Linux container (for example a clou
 - Use **Conventional Commits** — the release workflow derives version bumps from them. Format: `type(scope): summary`, present tense and action-oriented (`feat(picker): add MenuPicker selection badge`). Group related files together.
 - Releasable types: `feat:` (minor), `fix:`/`perf:` (patch), and a `!` suffix or `BREAKING CHANGE:` footer (minor while pre-1.0, major after). Non-releasable: `docs:`, `chore:`, `refactor:`, `test:`, `ci:`, `build:`, `style:`.
 - When squash-merging a PR, make the squash commit subject a valid Conventional Commit — that subject is what the release workflow reads.
-- PRs should summarize the change, link issues, attach screenshots or videos for UI work, list external references consulted, and include `swift test` results.
-- Rebase frequently and rerun `swift test` before requesting review to prevent CI churn.
+- PRs should summarize the change, link issues, attach screenshots or videos for UI work, list external references consulted, and include `swift test --skip ComponentSnapshot` results.
+- Rebase frequently and rerun `swift test --skip ComponentSnapshot` before requesting review to prevent CI churn.
 
 ## Releases
 - Releases are automated by `.github/workflows/release.yml`: after the **CI** workflow succeeds on `main`, it computes the next version from the Conventional Commits since the last tag, creates an annotated **bare-SemVer** tag (e.g. `0.2.0` — **never a `v` prefix**), and publishes a GitHub Release with auto-generated notes. There is **no `CHANGELOG.md`** — release notes live on the GitHub Release.
 - The first release is `0.1.0`. While pre-1.0: `feat:`/breaking → minor, `fix:`/`perf:` → patch. After a manual bump to `1.0.0`, standard SemVer applies (breaking → major).
 - To cut a specific version manually, run the **Release** workflow via *workflow_dispatch* with a `force_version` input (bare, e.g. `0.4.0`).
-- SwiftPM consumers pin these tags, e.g. `.package(url: "…/SwiftUIComponents", from: "0.1.0")`.
+- SwiftPM consumers pin these tags, e.g. `.package(url: "…/SwiftUIComponents", from: "0.31.1")`.

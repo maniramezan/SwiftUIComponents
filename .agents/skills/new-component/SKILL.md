@@ -10,8 +10,8 @@ Follow every step; a component PR is incomplete without all of them (see `AGENTS
 ## 1. Check for an existing building block
 
 Search `Sources/Components` and the **Reusable Shared Helpers** list in `AGENTS.md` first.
-Extend or compose an existing component (e.g. `ListRow`, `TextInputField`, `NoticeCard`,
-`PillMetrics`, `ScrollLayoutMath`) instead of adding a near-duplicate.
+Extend or compose an existing component (e.g. `ListRow`, `TextInputField`,
+`designNoticeCard`, `designPillMetrics`, `scrollEdgeFade`) instead of adding a near-duplicate.
 
 ## 2. Source file
 
@@ -21,6 +21,9 @@ Extend or compose an existing component (e.g. `ListRow`, `TextInputField`, `Noti
 - Read the theme with `@Environment(\.designTheme) private var theme`. Resolve every spacing,
   radius, stroke, font, and color from tokens. A raw value is allowed only as a documented
   `nil`-defaults-to-theme override parameter (see `SectionHeader.titleFont`).
+- Interactive controls take height and insets from `theme.controls.metrics(for: controlSize)`,
+  state opacity from `theme.controls.opacity(isEnabled:isPressed:)`, and a touch area no smaller
+  than `theme.controls.minimumHitTarget`.
 - Decompose the body into private `View`/`ViewModifier` structs at the bottom of the file,
   never `@ViewBuilder` computed properties or methods.
 - Put geometry or decision logic in `nonisolated static` helpers so tests can call them.

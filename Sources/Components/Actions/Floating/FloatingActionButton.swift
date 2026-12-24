@@ -51,7 +51,7 @@ private struct FloatingActionButtonLabel<Label: View>: View {
     @ScaledMetric(relativeTo: .title3) private var scale = 1.0
 
     var body: some View {
-        let diameter = max(theme.motion.minimumHitTarget, theme.spacing.sixUnits * scale)
+        let diameter = max(theme.controls.minimumHitTarget, theme.spacing.sixUnits * scale)
         Group {
             if showsTitle {
                 label
@@ -76,11 +76,7 @@ struct FloatingActionPressStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(
-                isEnabled
-                    ? (configuration.isPressed ? theme.motion.pressedOpacity : 1)
-                    : theme.motion.disabledOpacity
-            )
+            .opacity(theme.controls.opacity(isEnabled: isEnabled, isPressed: configuration.isPressed))
             .animation(theme.motion.animation(reducingMotion: reduceMotion), value: configuration.isPressed)
             .animation(theme.motion.animation(reducingMotion: reduceMotion), value: isEnabled)
     }

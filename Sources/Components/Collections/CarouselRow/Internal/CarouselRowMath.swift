@@ -1,9 +1,9 @@
-import SwiftUI
+import CoreGraphics
 
 /// Pure, `nonisolated` geometry helpers for ``CarouselRow``.
 ///
 /// Extracting this math keeps the layout logic unit-testable without rendering
-/// any SwiftUI view, mirroring the approach used by `SegmentedPicker`.
+/// any SwiftUI view.
 enum CarouselRowMath {
 
     /// The width each item should occupy for a given sizing strategy, or `nil`
@@ -39,50 +39,6 @@ enum CarouselRowMath {
         }
     }
 
-    /// Determines which scrollable edges should fade based on the current scroll
-    /// geometry. Returns `(false, false)` whenever the content fits inside the
-    /// viewport.
-    ///
-    /// Delegates to the shared ``ScrollLayoutMath`` so every scrollable
-    /// component resolves edge fades identically.
-    nonisolated static func edgeFade(
-        contentOffsetX: CGFloat,
-        contentWidth: CGFloat,
-        viewportWidth: CGFloat,
-        threshold: CGFloat = 1
-    ) -> (leading: Bool, trailing: Bool) {
-        ScrollLayoutMath.edgeFade(
-            contentOffsetX: contentOffsetX,
-            contentWidth: contentWidth,
-            viewportWidth: viewportWidth,
-            threshold: threshold
-        )
-    }
-
-    /// Converts an accessibility scroll edge into a logical index delta.
-    /// Leading/trailing flip under right-to-left layout so VoiceOver always
-    /// advances forward through the items.
-    ///
-    /// Delegates to the shared ``ScrollLayoutMath``.
-    nonisolated static func accessibilityStep(
-        for edge: Edge,
-        layoutDirection: LayoutDirection
-    ) -> Int {
-        ScrollLayoutMath.accessibilityStep(for: edge, layoutDirection: layoutDirection)
-    }
-
-    /// Clamps an index into the valid `0..<count` range. Returns `0` for an
-    /// empty collection.
-    ///
-    /// - Parameters:
-    ///   - index: The candidate index.
-    ///   - count: The number of items.
-    /// - Returns: The clamped index.
-    nonisolated static func clampedIndex(_ index: Int, count: Int) -> Int {
-        guard count > 0 else { return 0 }
-        return min(max(0, index), count - 1)
-    }
-
     /// The number of items an accessibility scroll action advances by — one page
     /// of visible items for a peeking row, otherwise a single item.
     ///
@@ -96,6 +52,17 @@ enum CarouselRowMath {
             return 1
         }
     }
+
+    /// The item that starts the column an accessibility scroll action lands on. Items fill each
+    /// column top to bottom, so a grid moves by whole columns.
+    ///
+    /// - Parameters:
+    ///   - current: The position of the item currently at the leading edge.
+    ///   - count: The number of items.
+    ///   - rows: The number of stacked rows.
+    ///   - columns: How many columns one action advances by.
+    ///   - direction: `1` toward the end, `-1` toward the start.
+    /// - Returns: A valid item position, or `0` for an empty collection.
     nonisolated static func accessibilityTarget(current: Int, count: Int, rows: Int, columns: Int, direction: Int)
         -> Int
     {
