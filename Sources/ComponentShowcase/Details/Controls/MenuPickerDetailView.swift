@@ -16,6 +16,7 @@ struct MenuPickerDetailView: View {
     @State private var repeatsTitles = false
     @State private var customFont = false
     @State private var isDisabled = false
+    @State private var controlSize = ControlSize.regular
     @State private var reportedWidth: CGFloat = 0
     @Environment(\.designTheme) private var theme
 
@@ -38,6 +39,7 @@ struct MenuPickerDetailView: View {
                     Text("Menu").tag(MenuPicker<Int>.PresentationStyle.menu)
                     Text("Wheel").tag(MenuPicker<Int>.PresentationStyle.wheel)
                 }
+                ShowcaseControlSizePicker(selection: $controlSize)
                 Toggle("Long list", isOn: $usesLongList)
                 Toggle("Repeated titles", isOn: $repeatsTitles)
                 Toggle("Custom font family", isOn: $customFont)
@@ -52,6 +54,7 @@ struct MenuPickerDetailView: View {
                 )
                 .designTheme(sampleTheme)
                 .disabled(isDisabled)
+                .controlSize(controlSize)
                 Text("Reported width: \(Int(reportedWidth)) points")
                     .designTextStyle(.secondary)
             }
@@ -66,6 +69,7 @@ struct MenuPickerDetailView: View {
                 }
                 .designTheme(sampleTheme)
                 .disabled(isDisabled)
+                .controlSize(controlSize)
             }
         }
         .onChange(of: usesLongList) { _, isLong in

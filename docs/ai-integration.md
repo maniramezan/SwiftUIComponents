@@ -286,6 +286,7 @@ Toolbar buttons (toolbar content for sheets and modals):
     }
 
 Compact action:
+    // CompactActionButton and MenuPicker take their drawn size from .controlSize(_:).
     CompactActionButton(title: "Action", icon: "star") { performAction() }
         .disabled(isBusy)
 

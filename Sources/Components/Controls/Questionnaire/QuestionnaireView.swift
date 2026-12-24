@@ -123,6 +123,8 @@ public struct QuestionnaireView<CustomInput: View>: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // A page slides in from beyond the edge, which may not be the edge of the screen.
+            .clipped()
 
             QuestionnaireControls(
                 canGoBack: QuestionnaireFlow.previousIndex(before: index) != nil,

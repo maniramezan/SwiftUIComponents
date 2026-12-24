@@ -18,8 +18,8 @@ struct AccessibilityStringsTests {
 
     @Test("floating action expansion states resolve in the package bundle")
     func floatingActionExpansionStates() {
-        #expect(String(localized: Strings.FloatingAction.expanded) == "Expanded")
-        #expect(String(localized: Strings.FloatingAction.collapsed) == "Collapsed")
+        #expect(String(localized: Strings.Disclosure.expanded) == "Expanded")
+        #expect(String(localized: Strings.Disclosure.collapsed) == "Collapsed")
     }
 
     @Test("error banner accessibility label prefixes the message with \"Error:\"")

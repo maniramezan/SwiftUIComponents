@@ -146,14 +146,21 @@ enum CachedImageDecoder {
             onDecode()
             return Image(uiImage: prepared)
         #else
-            guard let image = NSImage(data: data) else { return nil }
-            let decoded = decodedImage(from: data, matching: image)
+            guard let image = nsImage(from: data) else { return nil }
             onDecode()
-            return Image(nsImage: decoded ?? image)
+            return Image(nsImage: image)
         #endif
     }
 
     #if !canImport(UIKit)
+        /// The image in `data`, with its pixels already decoded when it is a bitmap. Vector
+        /// formats such as PDF keep their own representation, which stays sharp at any size.
+        nonisolated static func nsImage(from data: Data) -> NSImage? {
+            guard let image = NSImage(data: data) else { return nil }
+            guard image.representations.allSatisfy({ $0 is NSBitmapImageRep }) else { return image }
+            return decodedImage(from: data, matching: image) ?? image
+        }
+
         /// A copy of `image` with its pixels already decoded, keeping its size in points. `nil` for
         /// formats ImageIO can't rasterize, which AppKit then draws itself.
         nonisolated private static func decodedImage(from data: Data, matching image: NSImage) -> NSImage? {

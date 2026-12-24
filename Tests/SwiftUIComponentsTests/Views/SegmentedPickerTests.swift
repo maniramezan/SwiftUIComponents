@@ -568,9 +568,26 @@ struct SegmentedPickerRenderingTests {
             #expect(abs(try #require(probe.indicator).maxX - (revealed.minX - Self.track)) < 1)
         }
 
+        @Test("An earlier segment that grows does not push the selection under the edge fade")
+        func revealsSelectionAfterResize() throws {
+            let probe = PickerProbe()
+            let state = SelectionBox()
+            let hosted = host(SelectionHarness(state: state, probe: probe))
+            defer { hosted.close() }
+            let margin = DefaultTheme().spacing.fourUnits
+
+            // The third segment is fully visible, so the row has not scrolled yet.
+            state.selection = 2
+            _ = hosted.waitForStableRender()
+            state.firstWidth = 180
+            _ = hosted.waitForStableRender()
+
+            #expect(try #require(probe.indicator).maxX <= Self.size.width - margin + 1)
+        }
+
         // MARK: Environment
 
-        @Test("The nearest style wins and the default is the automatic style")
+        @Test("The nearest style wins over a container's")
         func stylePrecedence() {
             let probe = PickerProbe()
             let hosted = host(
@@ -585,13 +602,24 @@ struct SegmentedPickerRenderingTests {
 
             #expect(probe.renderedStyles == ["inner", "outer"])
 
-            let unstyled = PickerProbe()
-            let defaulted = host(
-                SegmentedPicker(selection: .constant(0)) { ProbeSegments(widths: [30, 50], probe: unstyled) }
-            )
+        }
+
+        @Test("Without a style the picker draws as the automatic style")
+        func defaultStyle() throws {
+            let picker = SegmentedPicker(selection: .constant(0)) {
+                Text("One").tag(0)
+                Text("Two").tag(1)
+            }
+            let defaulted = host(picker)
             defer { defaulted.close() }
-            #expect(unstyled.renderedStyles.isEmpty)
-            #expect(unstyled.labels.count == 2)
+            let automatic = host(picker.segmentedPickerStyle(.automatic))
+            defer { automatic.close() }
+            let prominent = host(picker.segmentedPickerStyle(.prominent))
+            defer { prominent.close() }
+
+            let reference = try #require(defaulted.renderPNG())
+            #expect(!automatic.rendersDifferently(from: reference))
+            #expect(prominent.rendersDifferently(from: reference))
         }
 
         @Test("The nearest sizing and overflow win over a container's")
@@ -636,6 +664,7 @@ struct SegmentedPickerRenderingTests {
     @Observable
     private final class SelectionBox {
         var selection = 0
+        var firstWidth: CGFloat = 60
     }
 
     private struct SelectionHarness: View {
@@ -644,7 +673,9 @@ struct SegmentedPickerRenderingTests {
 
         var body: some View {
             SegmentedPicker(selection: $state.selection) {
-                ProbeSegments(widths: Array(repeating: 60, count: 12), probe: probe)
+                ProbeSegments(
+                    widths: [state.firstWidth] + Array(repeating: 60, count: 11),
+                    probe: probe)
             }
             .segmentedPickerStyle(ProbeStyle(name: "probe", probe: probe))
         }

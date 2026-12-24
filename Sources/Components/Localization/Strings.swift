@@ -3,7 +3,7 @@ import Foundation
 /// Typed access to localized strings stored in the package string catalog.
 @usableFromInline
 enum Strings {
-    enum FloatingAction {
+    enum Disclosure {
         static let expanded = LocalizedStringResource(
             "Expanded",
             bundle: .atURL(Bundle.module.bundleURL),

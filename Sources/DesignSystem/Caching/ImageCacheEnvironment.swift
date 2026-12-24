@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension EnvironmentValues {
-    /// The shared image cache available to `CachedAsyncImage` views in this
-    /// hierarchy. When set, views can omit the explicit `cache:` parameter.
+    /// The image cache that `CachedAsyncImage` views in this hierarchy load through.
+    /// `nil` (the default) leaves them showing their placeholder. Set it with `imageCache(_:)`.
     @Entry public var imageCache: (any ImageCacheStore)?
 }
 

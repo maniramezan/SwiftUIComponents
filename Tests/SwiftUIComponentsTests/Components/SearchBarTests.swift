@@ -53,22 +53,24 @@ struct SearchBarTests {
             return host
         }
 
-        private func wait(until condition: () -> Bool) async throws {
+        /// Runs the run loop instead of suspending: during a suspension another suite's window can
+        /// become key, and the focus change never arrives.
+        private func wait(until condition: () -> Bool) throws {
             for _ in 0..<200 {
                 if condition() { return }
-                try await Task.sleep(for: .milliseconds(10))
+                RunLoop.current.run(until: Date().addingTimeInterval(0.01))
             }
             try #require(condition())
         }
 
         @Test("SwiftUI's focused(_:) on the bar focuses its text field")
-        func nativeFocus() async throws {
+        func nativeFocus() throws {
             let model = Model()
             let host = host(model)
             defer { host.close() }
             #expect(!model.isFocused)
             model.wantsFocus = true
-            try await wait { model.isFocused && host.window.firstResponder is NSTextView }
+            try wait { model.isFocused && host.window.firstResponder is NSTextView }
         }
 
         @Test("the clear button responds across its minimum hit target")
@@ -82,13 +84,13 @@ struct SearchBarTests {
         }
 
         @Test("a click beside the text field focuses it")
-        func tapAnywhereFocuses() async throws {
+        func tapAnywhereFocuses() throws {
             let model = Model()
             let host = host(model)
             defer { host.close() }
             // The leading inset, outside the magnifying glass and the field.
             try click(at: CGPoint(x: 4, y: 30), in: host.window)
-            try await wait { model.isFocused }
+            try wait { model.isFocused }
         }
     }
 #endif
