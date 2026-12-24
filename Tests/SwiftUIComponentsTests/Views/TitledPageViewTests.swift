@@ -30,6 +30,10 @@ private func makePagedContent(
     )
 }
 
+/// Keeps the pages in their scroll view when the machine running the tests has Reduce Motion on,
+/// which would otherwise swap in the crossfade.
+private let scrollingPagesStyle = PaginationStyle(reduceMotionUsesCrossfade: false)
+
 // MARK: - progress
 
 private func pagerGeometry(offset: CGFloat, width: CGFloat = 200, insets: EdgeInsets = EdgeInsets()) -> ScrollGeometry {
@@ -862,7 +866,8 @@ struct TitledPageLifetimeTests {
             scroll: scroll, selection: .constant(0)
         )
         let host = HostedView(
-            content.designSwipeHint(.disabled), size: CGSize(width: 320, height: 240))
+            content.designSwipeHint(.disabled).designPaginationStyle(scrollingPagesStyle),
+            size: CGSize(width: 320, height: 240))
         defer { host.close() }
         try await waitUntil(refresh: { _ = host.renderPNG() }) {
             scroll.viewportWidth == 320 && observed.last == 0
@@ -892,6 +897,7 @@ struct TitledPageLifetimeTests {
             let host = HostedView(
                 makePagedContent(makePages(3), selection: .constant(page), scroll: scroll)
                     .designSwipeHint(.disabled)
+                    .designPaginationStyle(scrollingPagesStyle)
                     .safeAreaPadding(.leading, inset)
                     .safeAreaPadding(.trailing, inset * 2)
                     .environment(\.layoutDirection, layoutDirection),
@@ -929,7 +935,9 @@ struct TitledPageLifetimeTests {
 
         let scroll = TitledPageScrollState()
         let content = makePagedContent(makePages(2), selection: .constant(0), scroll: scroll)
-        let host = HostedView(content.designSwipeHint(.disabled), size: CGSize(width: 320, height: 240))
+        let host = HostedView(
+            content.designSwipeHint(.disabled).designPaginationStyle(scrollingPagesStyle),
+            size: CGSize(width: 320, height: 240))
         defer { host.close() }
         try await waitUntil { scroll.viewportWidth > 0 }
 
