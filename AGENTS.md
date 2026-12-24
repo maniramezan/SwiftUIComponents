@@ -120,3 +120,7 @@ SwiftUI only builds on Apple platforms. In a Linux container (for example a clou
 - The first release is `0.1.0`. While pre-1.0: `feat:`/breaking → minor, `fix:`/`perf:` → patch. After a manual bump to `1.0.0`, standard SemVer applies (breaking → major).
 - To cut a specific version manually, run the **Release** workflow via *workflow_dispatch* with a `force_version` input (bare, e.g. `0.4.0`).
 - SwiftPM consumers pin these tags, e.g. `.package(url: "…/SwiftUIComponents", from: "0.31.1")`.
+
+## Consumer guidance
+
+For work in a consuming app, use the [SwiftUIComponents integration skill](skills/swiftuicomponents/SKILL.md) to choose components and apply the active theme.
