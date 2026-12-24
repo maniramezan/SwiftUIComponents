@@ -479,14 +479,14 @@ struct SegmentedPickerRenderingTests {
             defer { hosted.close() }
 
             // Segment cells start at 4, 70, 156 and 232.
-            try click(x: 20, in: hosted.window)
+            try clickRow(atX: 20, in: hosted.window)
             #expect(probe.writes.isEmpty)
-            try click(x: 180, in: hosted.window)
-            try click(x: 280, in: hosted.window)
+            try clickRow(atX: 180, in: hosted.window)
+            try clickRow(atX: 280, in: hosted.window)
             #expect(probe.writes.isEmpty)
-            try click(x: 100, in: hosted.window)
+            try clickRow(atX: 100, in: hosted.window)
             #expect(probe.writes == [1])
-            try click(x: 100, in: hosted.window)
+            try clickRow(atX: 100, in: hosted.window)
             #expect(probe.writes == [1])
         }
 
@@ -626,19 +626,9 @@ struct SegmentedPickerRenderingTests {
             #expect(try #require(probe.indicator).width == 30 + 2 * Self.inset)
         }
 
-        private func click(x: CGFloat, in window: NSWindow) throws {
+        private func clickRow(atX x: CGFloat, in window: NSWindow) throws {
             // AppKit window coordinates start at the bottom; the picker's middle is 22 from the top.
-            let location = CGPoint(x: x, y: Self.size.height - 22)
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                let event = try #require(
-                    NSEvent.mouseEvent(
-                        with: type, location: location, modifierFlags: [],
-                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                        context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0
-                    ))
-                window.sendEvent(event)
-                RunLoop.current.run(until: Date().addingTimeInterval(0.05))
-            }
+            try click(at: CGPoint(x: x, y: Self.size.height - 22), in: window)
         }
     }
 

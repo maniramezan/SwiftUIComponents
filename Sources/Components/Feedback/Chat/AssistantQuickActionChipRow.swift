@@ -16,6 +16,7 @@ import SwiftUI
 /// ```swift
 /// AssistantQuickActionChipRow(
 ///     actions: viewModel.availableActions,
+///     isInteractionEnabled: !viewModel.isBusy,
 ///     state: { viewModel.presentation(for: $0) },
 ///     label: { $0.displayName },
 ///     systemImage: { $0.systemImage },

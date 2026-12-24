@@ -51,7 +51,7 @@
             )
             defer { hosted.close() }
 
-            try sendClick(at: CGPoint(x: size.width / 2, y: size.height / 2), in: hosted.window)
+            try click(at: CGPoint(x: size.width / 2, y: size.height / 2), in: hosted.window)
             #expect(!faceUp)
         }
 
@@ -70,7 +70,7 @@
             )
             defer { hosted.close() }
 
-            try sendClick(at: CGPoint(x: size.width / 2, y: size.height / 2), in: hosted.window)
+            try click(at: CGPoint(x: size.width / 2, y: size.height / 2), in: hosted.window)
             #expect(frontTaps == (isFaceUp ? 1 : 0))
             #expect(backTaps == (isFaceUp ? 0 : 1))
         }
@@ -122,7 +122,7 @@
             let center = CGPoint(x: size.width - theme.spacing.twoUnits - target / 2, y: size.height / 2)
             let reach = target / 2 - 2
             for offset in [CGPoint(x: 0, y: reach), CGPoint(x: 0, y: -reach), CGPoint(x: -reach, y: 0)] {
-                try sendClick(at: CGPoint(x: center.x + offset.x, y: center.y + offset.y), in: hosted.window)
+                try click(at: CGPoint(x: center.x + offset.x, y: center.y + offset.y), in: hosted.window)
             }
             #expect(taps == 3)
         }
