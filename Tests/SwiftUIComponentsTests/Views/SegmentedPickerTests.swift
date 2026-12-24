@@ -212,7 +212,10 @@ struct SegmentedPickerRenderingTests {
     /// What a hosted picker reported while rendering.
     @MainActor
     private final class PickerProbe {
-        var indicator: CGRect?
+        /// Indicator views still on screen, oldest first. A replaced indicator stays until its
+        /// fade ends, and can report again after its successor.
+        var indicators: [(id: UUID, frame: CGRect)] = []
+        var indicator: CGRect? { indicators.last?.frame }
         var labels: [Int: CGRect] = [:]
         var body: CGRect?
         var renderedStyles: Set<String> = []
@@ -234,18 +237,31 @@ struct SegmentedPickerRenderingTests {
         }
 
         func makeIndicator() -> some View {
-            Color.red
-                .onGeometryChange(for: CGRect.self) {
-                    $0.frame(in: .global)
-                } action: {
-                    probe.indicator = $0
-                }
-                .onDisappear { probe.indicator = nil }
+            ProbeIndicator(probe: probe)
         }
 
         func makeSegment(configuration: SegmentConfiguration) -> some View {
             let _ = probe.renderedStyles.insert(name)
             configuration.label
+        }
+    }
+
+    private struct ProbeIndicator: View {
+        let probe: PickerProbe
+        @State private var id = UUID()
+
+        var body: some View {
+            Color.red
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .global)
+                } action: {
+                    if let index = probe.indicators.firstIndex(where: { $0.id == id }) {
+                        probe.indicators[index].frame = $0
+                    } else {
+                        probe.indicators.append((id, $0))
+                    }
+                }
+                .onDisappear { probe.indicators.removeAll { $0.id == id } }
         }
     }
 

@@ -30,15 +30,6 @@ private func makePagedContent(
     )
 }
 
-@MainActor
-private func waitUntil(_ condition: () -> Bool) async throws {
-    for _ in 0..<200 {
-        if condition() { return }
-        try await Task.sleep(for: .milliseconds(10))
-    }
-    try #require(condition())
-}
-
 // MARK: - progress
 
 private func pagerGeometry(offset: CGFloat, width: CGFloat = 200, insets: EdgeInsets = EdgeInsets()) -> ScrollGeometry {
@@ -873,14 +864,16 @@ struct TitledPageLifetimeTests {
         let host = HostedView(
             content.designSwipeHint(.disabled), size: CGSize(width: 320, height: 240))
         defer { host.close() }
-        try await waitUntil { scroll.viewportWidth == 320 && observed.last == 0 }
+        try await waitUntil(refresh: { _ = host.renderPNG() }) {
+            scroll.viewportWidth == 320 && observed.last == 0
+        }
         #expect(host.waitForStableRender())
         #expect(pageBuilds > 0)
 
         pageBuilds = 0
         for progress in [0.2, 0.4, 0.6] {
             scroll.pageProgress = progress
-            try await waitUntil { observed.last == progress }
+            try await waitUntil(refresh: { _ = host.renderPNG() }) { observed.last == progress }
         }
         #expect(pageBuilds == 0)
     }
@@ -905,6 +898,7 @@ struct TitledPageLifetimeTests {
                 size: CGSize(width: 320, height: 240)
             )
             defer { host.close() }
+            try await waitUntil(refresh: { _ = host.renderPNG() }) { scroll.pageProgress >= 0 }
             #expect(host.waitForStableRender())
             #expect(abs(scroll.pageProgress - CGFloat(page)) < 0.01, "page \(page): \(scroll.pageProgress)")
         }
@@ -928,11 +922,10 @@ struct TitledPageLifetimeTests {
 
     @Test("The swipe hint peeks, returns, and re-enables scrolling")
     func swipeHintPlays() async throws {
-        let defaults = UserDefaults.standard
-        let storageKey = TitledPageSwipeHintHistory.storageKey
-        let previousValue = defaults.object(forKey: storageKey)
-        defaults.removeObject(forKey: storageKey)
-        defer { defaults.set(previousValue, forKey: storageKey) }
+        // Pagers hosted by tests running in parallel claim the hint in the standard defaults.
+        let suiteName = "TitledPageSwipeHintTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
 
         let scroll = TitledPageScrollState()
         let content = makePagedContent(makePages(2), selection: .constant(0), scroll: scroll)
@@ -940,8 +933,8 @@ struct TitledPageLifetimeTests {
         defer { host.close() }
         try await waitUntil { scroll.viewportWidth > 0 }
 
-        await content.playSwipeHintIfNeeded(reduceMotion: false)
-        #expect(defaults.bool(forKey: storageKey))
+        await content.playSwipeHintIfNeeded(reduceMotion: false, defaults: defaults)
+        #expect(defaults.bool(forKey: TitledPageSwipeHintHistory.storageKey))
         #expect(scroll.isHintPlaying)
         #expect(scroll.hintOffset == -DefaultTheme().spacing.fiveUnits)
         #expect(scroll.progress > 0)

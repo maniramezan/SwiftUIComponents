@@ -137,14 +137,14 @@ struct TitledPageViewPagedContent<
     ///
     /// Each half starts when the animation before it completes, so a theme's
     /// `motion.selectionAnimation` sets the pace of the whole hint.
-    func playSwipeHintIfNeeded(reduceMotion: Bool) async {
+    func playSwipeHintIfNeeded(reduceMotion: Bool, defaults: UserDefaults = .standard) async {
         guard swipeHintConfig.isEnabled, collection.entries.count > 1, !reduceMotion else { return }
         do {
             try await Task.sleep(for: .seconds(swipeHintConfig.delay))
         } catch {
             return
         }
-        guard activeIndex == 0, TitledPageSwipeHintHistory.claim() else { return }
+        guard activeIndex == 0, TitledPageSwipeHintHistory.claim(in: defaults) else { return }
 
         let animation = theme.motion.selectionAnimation
         scroll.isHintPlaying = true

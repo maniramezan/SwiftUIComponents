@@ -612,7 +612,9 @@ struct QuestionnairePagingTests {
         @Test("a page sliding in stays inside the questionnaire")
         func transitionIsClipped() throws {
             let margin: CGFloat = 100
-            let theme = DefaultTheme(motion: DefaultMotion(standardAnimation: .linear(duration: 2)))
+            // Both are slow so the frame is captured mid-change with Reduce Motion on or off.
+            let slow = Animation.linear(duration: 2)
+            let theme = DefaultTheme(motion: DefaultMotion(standardAnimation: slow, reducedMotionAnimation: slow))
             let host = HostedView(
                 QuestionnaireView(
                     questions: ["a", "b"].map(Self.question),
